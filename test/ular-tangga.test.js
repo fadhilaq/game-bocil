@@ -1,18 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SIZES, makeBoard, jumpAt, cellAt, coordOf, cellAfterChallenge, cellAfterRoll } from '../ular-tangga/js/board.js';
+import { BOARDS, SIZES, GAP, lineDistance, makeBoard, jumpAt, cellAt, coordOf, cellAfterChallenge, cellAfterRoll } from '../ular-tangga/js/board.js';
 import { SKILLS, DEFAULT_FAMILY, makeChallenge, nextSkill } from '../ular-tangga/js/challenges.js';
 import { hasArt } from '../ular-tangga/js/art.js';
 
-test('boards number back and forth, and no jump leads into another', () => {
+test('boards number back and forth', () => {
+  for (const size of SIZES) for (let n = 1; n <= size * size; n++) assert.equal(cellAt(size, coordOf(size, n)), n);
+});
+
+test('boards have exactly the chosen ladders and snakes, and none of them touch', () => {
   for (const size of SIZES) {
-    const board = makeBoard(size);
-    for (let n = 1; n <= board.last; n++) assert.equal(cellAt(size, coordOf(size, n)), n);
-    const ends = [...board.ladders, ...board.snakes].flatMap(j => [j.from, j.to]);
-    assert.equal(new Set(ends).size, ends.length);
-    assert.ok(!ends.includes(1) && !ends.includes(board.last));
-    assert.ok(board.ladders.every(j => j.to > j.from));
-    assert.ok(board.snakes.every(j => j.to < j.from));
+    const { max } = BOARDS[size];
+    for (const [ladders, snakes] of [[undefined, undefined], [0, 0], [max, 0], [0, max], [max, max]]) {
+      for (let i = 0; i < 40; i++) {
+        const board = makeBoard(size, { ladders, snakes });
+        assert.equal(board.ladders.length, ladders ?? BOARDS[size].ladders);
+        assert.equal(board.snakes.length, snakes ?? BOARDS[size].snakes);
+        assert.ok(board.ladders.every(j => j.to > j.from));
+        assert.ok(board.snakes.every(j => j.to < j.from));
+        const jumps = [...board.ladders, ...board.snakes];
+        const ends = jumps.flatMap(j => [j.from, j.to]);
+        assert.equal(new Set(ends).size, ends.length);
+        assert.ok(!ends.includes(1) && !ends.includes(board.last));
+        const lines = jumps.map(j => [coordOf(size, j.from), coordOf(size, j.to)]);
+        lines.forEach((a, n) => lines.slice(n + 1).forEach(b => assert.ok(lineDistance(a, b) >= GAP)));
+      }
+    }
   }
 });
 

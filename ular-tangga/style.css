@@ -39,6 +39,8 @@ main.setup #panel { order: -1; }
 .numbers .end { fill: #fff; stroke: none; }
 #board > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .token { position: absolute; width: calc(74% / var(--n)); aspect-ratio: 1; transform: translate(-50%, -62%); filter: drop-shadow(0 3px 0 #2a174566); }
+.big .numbers { font-size: 32px; }
+.big .token { width: calc(96% / var(--n)); }
 .token.turn { z-index: 2; }
 
 #panel { background: #fff; border-radius: 28px; padding: 20px; box-shadow: 0 8px 0 #2a174526; display: grid; gap: 16px; }
@@ -57,6 +59,10 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .seg label:has(:checked) { background: var(--blue); color: #fff; }
 .seg label:has(:focus-visible) { outline: 4px solid var(--ink); }
+.counts { display: grid; gap: 8px; }
+.count { display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px; align-items: center; padding: 6px 6px 6px 14px; border-radius: 14px; background: #f4eefa; font-weight: 700; }
+.count b { text-align: center; font-size: 22px; }
+.count button { padding: 0; font-size: 26px; line-height: 1; }
 .hint { color: var(--soft); font-size: 15px; }
 
 .turn-title { display: flex; align-items: center; gap: 12px; }
@@ -64,6 +70,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .roll { display: grid; justify-items: center; gap: 12px; width: 100%; padding: 18px; border-radius: 22px; background: var(--red); color: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 7px 0 #8f1511; }
 .roll:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 3px 0 #8f1511; }
 .roll:disabled { opacity: 1; background: #a4504c; box-shadow: 0 7px 0 #7a3a37; }
+.dice { display: flex; gap: 12px; }
 .die { display: grid; grid: repeat(3, 1fr) / repeat(3, 1fr); width: 104px; height: 104px; padding: 14px; border-radius: 24px; background: #fff; box-shadow: inset 0 -7px 0 #e2daec; }
 .die i { width: 19px; height: 19px; margin: auto; border-radius: 50%; }
 .die i.p { background: var(--ink); }
@@ -75,6 +82,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
 dialog { border: 0; border-radius: 28px; padding: 20px; color: var(--ink); background: #fff; width: min(720px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); overflow-y: auto; }
 dialog::backdrop { background: #2a1745b3; }
 #challenge { border: 10px solid var(--leaf); }
+#challenge.quiz { border-color: var(--blue); }
 #challenge.snake { border-color: #7d35c4; }
 #challenge[open] { display: grid; gap: 16px; }
 .why { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 16px; color: var(--soft); }
@@ -134,6 +142,6 @@ dialog::backdrop { background: #2a1745b3; }
 #confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #confetti i { position: absolute; top: -20px; width: 12px; height: 18px; border-radius: 3px; animation: fall 3s ease-in forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
-@media (max-width: 679px) { .turn-title .face { width: 44px; height: 44px; } #panel { padding: 14px; gap: 12px; } .roll { grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 18px; padding: 12px; } .die { width: 84px; height: 84px; padding: 11px; border-radius: 20px; } .die i { width: 16px; height: 16px; } }
+@media (max-width: 679px) { .turn-title .face { width: 44px; height: 44px; } #panel { padding: 14px; gap: 12px; } .roll { grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 18px; padding: 12px; } .roll:has(.die + .die) { grid-template-columns: auto; justify-items: center; gap: 8px; } .die { width: 84px; height: 84px; padding: 11px; border-radius: 20px; } .die i { width: 16px; height: 16px; } }
 @media (max-width: 440px) { header h1 { width: 100%; } nav, nav button { flex: 1; } nav button { padding: 6px; } .opt { flex-basis: 29%; border-radius: 18px; padding: 8px; } dialog { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; transition: none !important; } #confetti { display: none; } }

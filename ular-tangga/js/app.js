@@ -1,4 +1,4 @@
-import { SIZES, makeBoard, coordOf, jumpAt, cellAfterRoll, cellAfterChallenge } from './board.js';
+import { BOARDS, SIZES, makeBoard, coordOf, jumpAt, cellAfterRoll, cellAfterChallenge } from './board.js';
 import { LEVELS, SKILLS, DEFAULT_FAMILY, makeChallenge, nextSkill } from './challenges.js';
 import { art } from './art.js';
 import { speak, setSound, sfx, hasIndonesianVoice } from './sound.js';
@@ -17,9 +17,17 @@ const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 
 const saved = load(SETTINGS_KEY) || {};
+const JUMPS = { ladders: 'Tangga', snakes: 'Ular' };
+const jumpCount = (size, kind) => {
+  const n = saved.jumps?.[size]?.[kind];
+  return Number.isInteger(n) ? Math.min(BOARDS[size].max, Math.max(0, n)) : BOARDS[size][kind];
+};
 const settings = {
   sound: saved.sound ?? true,
   tries: saved.tries ?? 2,
+  quiz: saved.quiz ?? 1, // 1 = ada pertanyaan setiap selesai melangkah
+  bonus: saved.bonus ?? 1, // paling banyak lempar lagi dalam satu giliran
+  jumps: Object.fromEntries(SIZES.map(s => [s, { ladders: jumpCount(s, 'ladders'), snakes: jumpCount(s, 'snakes') }])),
   size: SIZES.includes(saved.size) ? saved.size : 5,
   players: saved.players?.length ? saved.players : [{ name: 'Adik', token: 'cat-face' }, { name: 'Ibu', token: 'rabbit-face' }],
   skills: Object.fromEntries(SKILLS.map(s => [s.id, { on: true, level: 0, ...saved.skills?.[s.id] }])),
@@ -27,8 +35,9 @@ const settings = {
 };
 const saveSettings = () => save(SETTINGS_KEY, settings);
 
-let game = load(GAME_KEY); // { size, players: [{ name, token, cell }], turn, dice, winner }
+let game = load(GAME_KEY); // { size, ladders, snakes, players: [{ name, token, cell }], turn, bonus, dice: [..], winner }
 let board;
+let preview; // papan yang terlihat sebelum permainan dimulai
 let busy = false;
 let lastSkill = '';
 
@@ -82,9 +91,17 @@ function drawLadder({ from, to }) {
     <path d="${lines}" stroke="#ffb74a" stroke-width="7"/><path d="M-8-17H${length + 8}M-8 17H${length + 8}" stroke="#e88a1c" stroke-width="7"/></g>`;
 }
 
+// Papan baru hanya dibuat kalau ukuran atau jumlah tangga dan ular berubah.
+function previewBoard() {
+  const { size } = settings;
+  const { ladders, snakes } = settings.jumps[size];
+  if (preview?.size !== size || preview.ladders.length !== ladders || preview.snakes.length !== snakes) preview = makeBoard(size, { ladders, snakes });
+  return preview;
+}
+
 function drawBoard() {
-  const size = game?.size || settings.size;
-  board = makeBoard(size);
+  board = game ? { size: game.size, last: game.size ** 2, ladders: game.ladders, snakes: game.snakes } : previewBoard();
+  const { size } = board;
   const tiles = [];
   const numbers = []; // digambar paling atas supaya tidak tertutup ular atau tangga
   for (let r = size - 1; r >= 0; r--) for (let c = 0; c < size; c++) {
@@ -93,6 +110,7 @@ function drawBoard() {
     numbers.push(`<text x="${c * 100 + 9}" y="${(size - 1 - r) * 100 + 30}"${n === board.last ? ' class="end"' : ''}>${n}</text>`);
   }
   $('board').style.setProperty('--n', size);
+  $('board').classList.toggle('big', size >= 10);
   $('board').innerHTML = `<div id="tiles" style="grid:repeat(${size},minmax(0,1fr))/repeat(${size},minmax(0,1fr))">${tiles.join('')}</div>
     <svg viewBox="0 0 ${size * 100} ${size * 100}" aria-hidden="true">${board.ladders.map(drawLadder).join('')}${board.snakes.map(drawSnake).join('')}<g class="numbers">${numbers.join('')}</g></svg>
     ${(game?.players || settings.players).map((p, i) => `<div class="token" id="token-${i}">${art(p.token)}</div>`).join('')}`;
@@ -151,31 +169,41 @@ async function rollDice() {
   setBusy(true);
   const i = game.turn;
   const player = game.players[i];
-  const dice = 1 + Math.floor(Math.random() * 6);
+  const throwDice = () => Array.from({ length: BOARDS[board.size].dice }, () => 1 + Math.floor(Math.random() * 6));
+  const dice = throwDice();
+  const total = dice.reduce((a, b) => a + b);
+  const two = dice.length > 1;
   renderPanel({ rolling: true });
   sfx.dice();
-  for (let n = 0; n < 6; n++) { $('die').innerHTML = pips(1 + Math.floor(Math.random() * 6)); await wait(110); }
+  for (let n = 0; n < 6; n++) { showDice(throwDice()); await wait(110); }
   game.dice = dice;
   renderPanel();
-  say(`${player.name} dapat ${dice}!`);
-  await wait(900);
+  say(two ? `${player.name} dapat ${dice.join(' tambah ')}, jadi ${total}!` : `${player.name} dapat ${total}!`);
+  await wait(two ? 2200 : 900);
 
-  const target = cellAfterRoll(board, player.cell, dice);
+  const target = cellAfterRoll(board, player.cell, total);
   for (let step = 1; player.cell < target; step++) {
     sfx.hop(step);
-    await glide(i, hopPoints(player.cell, player.cell + 1), 320);
+    await glide(i, hopPoints(player.cell, player.cell + 1), two ? 240 : 320);
     player.cell += 1;
-    await wait(110);
+    await wait(two ? 60 : 110);
   }
 
+  // Setiap langkah berakhir dengan satu pertanyaan, kecuali di garis akhir. Jawaban benar = lempar lagi.
+  const bonus = Boolean(settings.quiz) && (game.bonus || 0) < settings.bonus;
   const jump = jumpAt(board, player.cell);
-  if (jump) await runJump(i, player, jump);
+  let success = false;
+  if (jump) success = await runJump(i, player, jump, bonus);
+  else if (settings.quiz && player.cell !== board.last) success = await askChallenge('quiz', bonus);
 
   if (player.cell === board.last) {
     game.winner = i;
     celebrate();
     say(`Hore! ${player.name} sampai di garis akhir! ${player.name} menang!`, { queue: true });
+  } else if (success && bonus) {
+    game.bonus = (game.bonus || 0) + 1;
   } else {
+    game.bonus = 0;
     game.turn = (i + 1) % game.players.length;
     if (game.players.length > 1) say(`Sekarang giliran ${game.players[game.turn].name}.`, { queue: true });
   }
@@ -186,7 +214,7 @@ async function rollDice() {
   $('roll')?.focus({ preventScroll: true });
 }
 
-async function runJump(i, player, jump) {
+async function runJump(i, player, jump, bonus) {
   const ladder = jump.type === 'ladder';
   const path = ladder ? [centre(jump.from), centre(jump.to)] : snakePath(jump);
   const back = [...path].reverse();
@@ -195,13 +223,14 @@ async function runJump(i, player, jump) {
   await glide(i, path, 1200);
   await wait(700);
 
-  const success = await askChallenge(jump);
+  const success = await askChallenge(jump.type, bonus);
   const cell = cellAfterChallenge(jump, success);
   if (cell === jump.from) {
     ladder ? sfx.down() : sfx.up();
     await glide(i, back, 1200);
   }
   player.cell = cell;
+  return success;
 }
 
 // ---------- Tantangan ----------
@@ -219,8 +248,17 @@ function face(o) {
   return o.blank ? '?' : String(o.num);
 }
 
-function askChallenge(jump) {
-  const ladder = jump.type === 'ladder';
+// again = jawaban benar memberi satu lemparan lagi.
+const TALK = {
+  ladder: { why: 'Tangga: jawab dengan benar supaya tetap di atas', yes: 'Hebat! Kamu tetap di atas!', no: 'Belum tepat, kita turun dulu. Nanti coba lagi, ya!' },
+  snake: { why: 'Ular: jawab dengan benar supaya naik lagi', yes: 'Hebat! Kamu naik lagi!', no: 'Belum tepat, tidak apa-apa. Ayo lanjut!' },
+  quiz: { why: 'Jawab dengan benar', yes: 'Hebat! Jawabanmu benar!', no: 'Belum tepat, tidak apa-apa. Ayo lanjut!' },
+};
+
+function askChallenge(type, again) {
+  const talk = TALK[type];
+  const why = type === 'quiz' ? (again ? `${talk.why} supaya boleh lempar dadu lagi.` : 'Satu pertanyaan lagi sebelum giliran berikutnya.')
+    : `${talk.why}${again ? ' dan boleh lempar dadu lagi' : ''}.`;
   lastSkill = nextSkill(settings.skills, lastSkill);
   const c = makeChallenge(lastSkill, settings.skills[lastSkill].level, { family: settings.family });
   const box = $('challenge');
@@ -228,9 +266,9 @@ function askChallenge(jump) {
   let placed = 0;
   const stars = () => Array.from({ length: settings.tries }, (_, i) => `<span class="${i < left ? '' : 'gone'}">${art('star')}</span>`).join('');
 
-  box.className = jump.type;
+  box.className = type;
   box.innerHTML = `
-    <div class="why"><span>${ladder ? 'Tangga: jawab dengan benar supaya tetap di atas.' : 'Ular: jawab dengan benar supaya naik lagi.'}</span>
+    <div class="why"><span>${why}</span>
       ${c.kind === 'act' ? '' : `<span class="stars" id="stars" role="img" aria-label="Kesempatan">${stars()}</span>`}</div>
     <div class="ask"><h2 id="ch-prompt">${esc(c.prompt)}</h2><button type="button" id="again">Dengar lagi</button></div>
     ${c.stimulus ? `<div class="stim">${c.stimulus.map(o => `<span class="${o.blank ? 'blank' : ''}">${face(o)}</span>`).join('')}</div>` : ''}
@@ -247,13 +285,11 @@ function askChallenge(jump) {
     async function finish(success) {
       buttons.forEach(b => { b.disabled = true; });
       if (!success) buttons.forEach(b => { if (b.dataset.i && c.options[b.dataset.i].ok) b.classList.add('right'); });
-      const text = success
-        ? (ladder ? 'Hebat! Kamu tetap di atas!' : 'Hebat! Kamu naik lagi!')
-        : (ladder ? 'Belum tepat, kita turun dulu. Nanti coba lagi, ya!' : 'Belum tepat, tidak apa-apa. Ayo lanjut!');
+      const text = success ? `${talk.yes}${again ? ' Ayo lempar dadu lagi!' : ''}` : talk.no;
       $('result').textContent = text;
       success ? sfx.good() : sfx.bad();
       speak(text);
-      await wait(success ? 2200 : 3200);
+      await wait(success && !again ? 2200 : 3200);
       box.close();
       resolve(success);
     }
@@ -296,6 +332,8 @@ $('challenge').addEventListener('keydown', e => { if (e.key === 'Escape') e.prev
 // ---------- Panel samping ----------
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const pips = n => Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'p' : ''}"></i>`).join('');
+const diceFaces = (dice, rolling) => dice.map(n => `<span class="die ${rolling ? 'rolling' : ''}">${pips(n)}</span>`).join('');
+const showDice = dice => { $('dice').innerHTML = diceFaces(dice, true); };
 const segment = (name, items, current) => `<div class="seg">${items.map(([value, label]) => `<label><input type="radio" name="${name}" id="${name}-${value}" value="${value}" ${value === current ? 'checked' : ''}>${label}</label>`).join('')}</div>`;
 const commonLevel = () => { const levels = new Set(SKILLS.map(s => settings.skills[s.id].level)); return levels.size === 1 ? [...levels][0] : null; };
 const levelItems = LEVELS.map((label, i) => [i, label]);
@@ -311,9 +349,11 @@ function renderPanel({ rolling = false } = {}) {
     return;
   }
   const now = game.players[game.turn];
+  const dice = game.dice.length ? game.dice : Array(BOARDS[game.size].dice).fill(1);
+  const sum = `${dice.join(' + ')}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b)}` : ''}`;
   $('panel').innerHTML = `
-    <div class="turn-title"><div class="face">${art(now.token)}</div><h2>Giliran ${esc(now.name)}</h2></div>
-    <button type="button" class="roll" id="roll" ${busy ? 'disabled' : ''}><span class="die ${rolling ? 'rolling' : ''}" id="die">${pips(game.dice || 1)}</span>${busy ? `Dadu: ${rolling ? '...' : game.dice}` : 'Lempar dadu'}</button>
+    <div class="turn-title"><div class="face">${art(now.token)}</div><h2>${game.bonus && !busy ? `${esc(now.name)}, lempar lagi!` : `Giliran ${esc(now.name)}`}</h2></div>
+    <button type="button" class="roll" id="roll" ${busy ? 'disabled' : ''}><span class="dice" id="dice">${diceFaces(dice, rolling)}</span>${busy ? `Dadu: ${rolling ? '...' : sum}` : 'Lempar dadu'}</button>
     <div class="players">${game.players.map((p, i) => `<div class="player ${i === game.turn ? 'now' : ''}"><div class="face">${art(p.token)}</div><b>${esc(p.name)}</b><span>Petak ${p.cell}</span></div>`).join('')}</div>
     <button type="button" class="add" id="new-game" ${busy ? 'disabled' : ''}>Permainan baru</button>`;
 }
@@ -326,14 +366,23 @@ function renderSetup() {
       <input type="text" id="player-${i}" data-player="${i}" maxlength="14" value="${esc(p.name)}" aria-label="Nama pemain ${i + 1}" autocomplete="off">
       ${settings.players.length > 1 ? `<button type="button" class="off" data-remove="${i}" aria-label="Hapus pemain ${i + 1}">×</button>` : ''}</div>`).join('')}
       ${settings.players.length < 4 ? '<button type="button" class="add" id="add-player">Tambah pemain</button>' : ''}</div>
-    <fieldset><legend>Ukuran papan</legend>${segment('size', SIZES.map(s => [s, `${s * s} petak`]), settings.size)}</fieldset>
+    <fieldset><legend>Jumlah petak</legend>${segment('size', SIZES.map(s => [s, s * s]), settings.size)}
+      ${BOARDS[settings.size].dice > 1 ? '<p class="hint">Papan besar dimainkan dengan 2 dadu.</p>' : ''}</fieldset>
+    <fieldset><legend>Tangga dan ular (paling banyak ${BOARDS[settings.size].max})</legend><div class="counts">${Object.entries(JUMPS).map(([kind, label]) => {
+      const n = settings.jumps[settings.size][kind];
+      return `<div class="count" role="group" aria-label="Jumlah ${label.toLowerCase()}"><span>${label}</span>
+        <button type="button" data-jump="${kind}" data-by="-1" aria-label="Kurangi ${label.toLowerCase()}" ${n === 0 ? 'disabled' : ''}>−</button><b aria-live="polite">${n}</b>
+        <button type="button" data-jump="${kind}" data-by="1" aria-label="Tambah ${label.toLowerCase()}" ${n === BOARDS[settings.size].max ? 'disabled' : ''}>+</button></div>`;
+    }).join('')}</div></fieldset>
     <fieldset><legend>Tingkat tantangan</legend>${segment('level', levelItems, commonLevel())}
       ${commonLevel() === null ? '<p class="hint">Tingkatnya berbeda-beda, sesuai pilihan di Atur tantangan.</p>' : ''}</fieldset>
     <button type="button" class="main" id="start">Mulai main</button>`;
 }
 
 function startGame(players) {
-  game = { size: settings.size, players: players.map((p, i) => ({ name: p.name.trim() || `Pemain ${i + 1}`, token: p.token, cell: 1 })), turn: 0, dice: 0, winner: null };
+  const { size, ladders, snakes } = previewBoard();
+  preview = null; // permainan berikutnya mendapat papan baru
+  game = { size, ladders, snakes, players: players.map((p, i) => ({ name: p.name.trim() || `Pemain ${i + 1}`, token: p.token, cell: 1 })), turn: 0, bonus: 0, dice: [], winner: null };
   save(GAME_KEY, game);
   drawBoard();
   renderPanel();
@@ -366,6 +415,7 @@ $('panel').addEventListener('click', e => {
   } else {
     const free = TOKENS.filter(t => !settings.players.some(p => p.token === t));
     if (b.id === 'add-player') settings.players.push({ name: ['Adik', 'Ibu', 'Ayah', 'Kakak'].find(n => !settings.players.some(p => p.name === n)) || '', token: free[0] });
+    if (b.dataset.jump) settings.jumps[settings.size][b.dataset.jump] += +b.dataset.by;
     if (b.dataset.remove) settings.players.splice(+b.dataset.remove, 1);
     if (b.dataset.token) {
       const p = settings.players[b.dataset.token];
@@ -377,11 +427,15 @@ $('panel').addEventListener('click', e => {
   drawBoard();
   renderPanel();
   if (b.dataset.token) $('panel').querySelector(`[data-token="${b.dataset.token}"]`).focus();
+  if (b.dataset.jump) {
+    const pair = [...$('panel').querySelectorAll(`[data-jump="${b.dataset.jump}"]`)];
+    (pair.find(x => x.dataset.by === b.dataset.by && !x.disabled) || pair.find(x => !x.disabled)).focus();
+  }
 });
 $('panel').addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.player) settings.players[el.dataset.player].name = el.value;
-  if (el.name === 'size') { settings.size = +el.value; drawBoard(); }
+  if (el.name === 'size') { settings.size = +el.value; drawBoard(); renderPanel(); $(`size-${el.value}`).focus(); }
   if (el.name === 'level') { setAllLevels(+el.value); renderPanel(); $(`level-${el.value}`).focus(); }
   saveSettings();
 });
@@ -395,6 +449,9 @@ function renderSettings() {
     ${hasIndonesianVoice() === false ? '<p class="hint">Perangkat ini belum punya suara Bahasa Indonesia, jadi soal mungkin tidak terbaca dengan benar. Tambahkan lewat pengaturan text-to-speech perangkat, atau bacakan soalnya untuk anak.</p>' : ''}
     <fieldset><legend>Tingkat untuk semua tantangan</legend>${segment('all', levelItems, commonLevel())}</fieldset>
     <fieldset><legend>Kesempatan menjawab</legend>${segment('tries', [[1, '1 kali'], [2, '2 kali'], [3, '3 kali']], settings.tries)}</fieldset>
+    <fieldset><legend>Pertanyaan setiap selesai melangkah</legend>${segment('quiz', [[1, 'Ada'], [0, 'Hanya di tangga dan ular']], settings.quiz)}</fieldset>
+    ${settings.quiz ? `<fieldset><legend>Jawaban benar boleh lempar lagi</legend>${segment('bonus', [[0, 'Tidak'], [1, '1 kali'], [2, '2 kali'], [99, 'Terus']], settings.bonus)}
+      <p class="hint">Paling banyak dalam satu giliran, supaya pemain lain tidak menunggu terlalu lama.</p></fieldset>` : ''}
     <section><h3>Jenis tantangan</h3><p class="hint" id="skill-note">Matikan yang belum cocok, dan pilih tingkat masing-masing.</p><div class="skills">${SKILLS.map(s => {
       const { on, level } = settings.skills[s.id];
       return `<div class="skill ${on ? '' : 'no'}" id="skill-${s.id}"><div class="pic">${art(s.art)}</div><div><h3>${s.name}</h3><p>${s.about[level]}</p></div>
@@ -433,7 +490,7 @@ $('settings').addEventListener('change', async e => {
   const el = e.target;
   const d = el.dataset;
   if (el.name === 'all') setAllLevels(+el.value);
-  else if (el.name === 'tries') settings.tries = +el.value;
+  else if (['tries', 'quiz', 'bonus'].includes(el.name)) settings[el.name] = +el.value;
   else if (el.name?.startsWith('lv-')) settings.skills[el.name.slice(3)].level = +el.value;
   else if (d.skill) {
     if (!el.checked && SKILLS.filter(s => settings.skills[s.id].on).length === 1) {
@@ -484,6 +541,8 @@ $('sound').addEventListener('click', () => { settings.sound = !settings.sound; s
 
 hasIndonesianVoice(); // meminta browser mulai memuat daftar suara
 if (!game?.players?.length || !SIZES.includes(game.size)) game = null;
+// Permainan yang tersimpan dari versi lama belum menyimpan papannya sendiri.
+else if (!game.ladders) game = { ...game, ...makeBoard(game.size), bonus: 0, dice: game.dice ? [game.dice] : [] };
 showSound();
 drawBoard();
 renderPanel();
