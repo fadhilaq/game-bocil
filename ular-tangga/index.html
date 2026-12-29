@@ -11,15 +11,20 @@
 </head>
 <body>
   <header>
-    <h1>Ular Tangga Ceria</h1>
+    <h1 id="title">Ular Tangga Ceria</h1>
     <nav>
-      <button id="sound" type="button" aria-pressed="true">Suara nyala</button>
-      <button id="open-settings" type="button">Atur tantangan</button>
+      <button id="lang" type="button"></button>
+      <button id="sound" type="button"></button>
+      <button id="music" type="button"></button>
+      <button id="open-settings" type="button"></button>
     </nav>
   </header>
   <main id="game">
-    <div id="board" role="img" aria-label="Papan ular tangga"></div>
-    <section id="panel" aria-label="Permainan"></section>
+    <div id="map">
+      <div id="board" role="img"></div>
+      <section id="progress" hidden></section>
+    </div>
+    <section id="panel"></section>
   </main>
   <p id="status" class="sr" role="status"></p>
 

@@ -4,7 +4,7 @@ Web games for my toddler. Plain HTML, CSS and JavaScript, with no build step.
 
 | Game | Folder | About |
 | --- | --- | --- |
-| Ular Tangga Ceria | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, and two dice on the largest board |
+| Ular Tangga Ceria | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, and harder timed questions for adults |
 
 ## Run locally
 

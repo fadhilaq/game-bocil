@@ -23,12 +23,12 @@ button:disabled { cursor: default; opacity: .55; }
 
 header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; max-width: 1200px; margin: auto; padding: 16px 16px 12px; }
 nav { display: flex; gap: 8px; }
+nav button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+nav button[aria-pressed=false] { background: #ffffff80; text-decoration: line-through; }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1200px; margin: auto; padding: 0 16px 40px; align-items: start; }
-main.setup #panel { order: -1; }
 @media (min-width: 680px) {
   main { grid-template-columns: minmax(0, 1fr) minmax(250px, 340px); }
-  main.setup #panel { order: 0; }
-  #board { max-width: calc(100vh - 110px); justify-self: end; }
+  #map { width: 100%; max-width: max(320px, calc(100vh - 120px - var(--rows, 0) * 40px)); justify-self: end; }
 }
 
 #board { position: relative; width: 100%; min-width: min(100%, 320px); aspect-ratio: 1; border: clamp(8px, 1.6vw, 16px) solid var(--blue); border-radius: 28px; background: var(--blue); box-shadow: 0 10px 0 #12337b; }
@@ -43,6 +43,15 @@ main.setup #panel { order: -1; }
 .big .token { width: calc(96% / var(--n)); }
 .token.turn { z-index: 2; }
 
+#progress:not([hidden]) { display: grid; gap: 6px; margin-top: 20px; padding: 8px 12px; border-radius: 20px; background: #fff; }
+.run { display: grid; grid-template-columns: minmax(0, 72px) minmax(0, 1fr) 48px; gap: 10px; align-items: center; height: 32px; }
+.run b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.run > span { text-align: right; font-weight: 700; font-size: 16px; }
+.track { position: relative; height: 14px; border-radius: 99px; background: #eae2f3; }
+.bar-fill { width: calc(16px + (100% - 32px) * var(--at)); height: 100%; border-radius: 99px; background: #a993c4; transition: width .3s; }
+.run.now .bar-fill { background: var(--leaf); }
+.runner { position: absolute; top: 50%; left: calc((100% - 32px) * var(--at)); width: 32px; height: 32px; translate: 0 -50%; transition: left .3s; }
+
 #panel { background: #fff; border-radius: 28px; padding: 20px; box-shadow: 0 8px 0 #2a174526; display: grid; gap: 16px; }
 .players { display: grid; gap: 8px; }
 .player { display: flex; align-items: center; gap: 10px; border-radius: 16px; padding: 6px 10px; background: #f4eefa; }
@@ -50,6 +59,8 @@ main.setup #panel { order: -1; }
 .player .face { flex: none; width: 48px; height: 48px; padding: 3px; border-radius: 14px; }
 .player b { flex: 1; overflow-wrap: anywhere; }
 .player input { flex: 1; height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 10px; background: #fff; }
+.adult-tick { flex: none; display: grid; justify-items: center; align-content: center; min-height: 48px; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+.player .adult-tick input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--blue); cursor: pointer; }
 .player .off { flex: none; width: 44px; padding: 0; background: none; font-size: 24px; }
 .add { background: #f4eefa; }
 fieldset { border: 0; padding: 0; margin: 0; }
@@ -111,6 +122,13 @@ dialog::backdrop { background: #2a1745b3; }
 .opt svg { width: 100%; height: 100%; }
 .opt img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; }
 @keyframes shake { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+.words { display: grid; grid-template-columns: 1fr 1fr; }
+.words .opt { aspect-ratio: auto; min-height: 76px; padding: 10px; font-size: clamp(20px, 5vw, 30px); line-height: 1.15; overflow-wrap: anywhere; }
+.clock { flex: none; min-width: 52px; text-align: center; font-size: 34px; line-height: 1; color: var(--ink); }
+.time { height: 14px; border-radius: 99px; background: #eae2f3; overflow: hidden; }
+.time i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+.hurry .clock { color: var(--red); }
+.hurry .time i { background: var(--red); }
 .act { width: min(200px, 45vw); aspect-ratio: 1; margin: auto; }
 .judge { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .judge button { min-height: 60px; font-size: 21px; background: #eae2f3; }
@@ -143,6 +161,6 @@ dialog::backdrop { background: #2a1745b3; }
 #confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #confetti i { position: absolute; top: -20px; width: 12px; height: 18px; border-radius: 3px; animation: fall 3s ease-in forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
-@media (max-width: 679px) { .turn-title .face { width: 44px; height: 44px; } #panel { padding: 14px; gap: 12px; } .roll { grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 18px; padding: 12px; } .roll:has(.die + .die) { grid-template-columns: auto; justify-items: center; gap: 8px; } .die { width: 84px; height: 84px; padding: 11px; border-radius: 20px; } .die i { width: 16px; height: 16px; } }
-@media (max-width: 440px) { header h1 { width: 100%; } nav, nav button { flex: 1; } nav button { padding: 6px; } .opt { flex-basis: 29%; border-radius: 18px; padding: 8px; } dialog { padding: 14px; } }
+@media (max-width: 679px) { header { padding: 10px 12px; } main { padding: 0 0 32px; gap: 16px; } #board { border-width: 6px 4px; border-radius: 0; box-shadow: 0 6px 0 #12337b; } #progress:not([hidden]) { margin: 14px 12px 0; } #panel { margin: 0 12px; } .turn-title .face { width: 44px; height: 44px; } #panel { padding: 14px; gap: 12px; } .roll { grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 18px; padding: 12px; } .roll:has(.die + .die) { grid-template-columns: auto; justify-items: center; gap: 8px; } .die { width: 84px; height: 84px; padding: 11px; border-radius: 20px; } .die i { width: 16px; height: 16px; } }
+@media (max-width: 440px) { header h1 { width: 100%; } nav { width: 100%; } nav button { flex: 1 1 0; flex-direction: column; gap: 0; padding: 4px 2px; font-size: 14px; line-height: 1.25; } .opt { flex-basis: 29%; border-radius: 18px; padding: 8px; } dialog { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; transition: none !important; } #confetti { display: none; } }
