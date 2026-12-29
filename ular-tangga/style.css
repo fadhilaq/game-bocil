@@ -70,6 +70,7 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .roll { display: grid; justify-items: center; gap: 12px; width: 100%; padding: 18px; border-radius: 22px; background: var(--red); color: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 7px 0 #8f1511; }
 .roll:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 3px 0 #8f1511; }
 .roll:disabled { opacity: 1; background: #a4504c; box-shadow: 0 7px 0 #7a3a37; }
+.pass { min-height: 60px; background: var(--blue); color: #fff; font-size: 22px; font-weight: 800; }
 .dice { display: flex; gap: 12px; }
 .die { display: grid; grid: repeat(3, 1fr) / repeat(3, 1fr); width: 104px; height: 104px; padding: 14px; border-radius: 24px; background: #fff; box-shadow: inset 0 -7px 0 #e2daec; }
 .die i { width: 19px; height: 19px; margin: auto; border-radius: 50%; }

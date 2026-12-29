@@ -164,11 +164,25 @@ function setBusy(value) {
   $('open-settings').disabled = value;
 }
 
+function nextTurn() {
+  game.bonus = 0;
+  game.turn = (game.turn + 1) % game.players.length;
+  if (game.players.length > 1) say(`Sekarang giliran ${game.players[game.turn].name}.`, { queue: true });
+}
+
+// Setiap lemparan tambahan menaikkan soal satu tingkat, paling tinggi Sulit.
+const levelNow = id => Math.min(LEVELS.length - 1, settings.skills[id].level + (game.bonus || 0));
+const riskText = () => {
+  const harder = SKILLS.some(({ id }) => settings.skills[id].on && levelNow(id) > settings.skills[id].level);
+  return `${harder ? 'Soalnya lebih sulit. ' : ''}Kalau salah, kembali ke petak ${game.players[game.turn].cell}.`;
+};
+
 async function rollDice() {
   if (busy || !game || game.winner != null) return;
   setBusy(true);
   const i = game.turn;
   const player = game.players[i];
+  const start = player.cell;
   const throwDice = () => Array.from({ length: BOARDS[board.size].dice }, () => 1 + Math.floor(Math.random() * 6));
   const dice = throwDice();
   const total = dice.reduce((a, b) => a + b);
@@ -189,12 +203,18 @@ async function rollDice() {
     await wait(two ? 60 : 110);
   }
 
-  // Setiap langkah berakhir dengan satu pertanyaan, kecuali di garis akhir. Jawaban benar = lempar lagi.
+  // Setiap langkah berakhir dengan satu pertanyaan, kecuali di garis akhir. Jawaban benar = boleh lempar lagi.
+  // Lemparan tambahan berisiko: soalnya lebih sulit, dan jawaban salah mengembalikan pion ke petak semula.
   const bonus = Boolean(settings.quiz) && (game.bonus || 0) < settings.bonus;
   const jump = jumpAt(board, player.cell);
-  let success = false;
+  let success = null; // null = tidak ada pertanyaan
   if (jump) success = await runJump(i, player, jump, bonus);
   else if (settings.quiz && player.cell !== board.last) success = await askChallenge('quiz', bonus);
+  if (success === false && game.bonus && player.cell !== start) {
+    sfx.down();
+    await glide(i, [centre(player.cell), centre(start)], 900);
+    player.cell = start;
+  }
 
   if (player.cell === board.last) {
     game.winner = i;
@@ -202,11 +222,8 @@ async function rollDice() {
     say(`Hore! ${player.name} sampai di garis akhir! ${player.name} menang!`, { queue: true });
   } else if (success && bonus) {
     game.bonus = (game.bonus || 0) + 1;
-  } else {
-    game.bonus = 0;
-    game.turn = (i + 1) % game.players.length;
-    if (game.players.length > 1) say(`Sekarang giliran ${game.players[game.turn].name}.`, { queue: true });
-  }
+    say(`Mau lempar lagi, atau cukup? ${riskText()}`, { queue: true });
+  } else nextTurn();
   save(GAME_KEY, game);
   setBusy(false);
   placeTokens();
@@ -257,10 +274,11 @@ const TALK = {
 
 function askChallenge(type, again) {
   const talk = TALK[type];
-  const why = type === 'quiz' ? (again ? `${talk.why} supaya boleh lempar dadu lagi.` : 'Satu pertanyaan lagi sebelum giliran berikutnya.')
+  const why = game.bonus && type === 'quiz' ? `Soal bonus: jawab dengan benar supaya tetap di petak ini${again ? ' dan boleh lempar dadu lagi' : ''}.`
+    : type === 'quiz' ? (again ? `${talk.why} supaya boleh lempar dadu lagi.` : 'Satu pertanyaan lagi sebelum giliran berikutnya.')
     : `${talk.why}${again ? ' dan boleh lempar dadu lagi' : ''}.`;
   lastSkill = nextSkill(settings.skills, lastSkill);
-  const c = makeChallenge(lastSkill, settings.skills[lastSkill].level, { family: settings.family });
+  const c = makeChallenge(lastSkill, levelNow(lastSkill), { family: settings.family });
   const box = $('challenge');
   let left = settings.tries;
   let placed = 0;
@@ -285,7 +303,7 @@ function askChallenge(type, again) {
     async function finish(success) {
       buttons.forEach(b => { b.disabled = true; });
       if (!success) buttons.forEach(b => { if (b.dataset.i && c.options[b.dataset.i].ok) b.classList.add('right'); });
-      const text = success ? `${talk.yes}${again ? ' Ayo lempar dadu lagi!' : ''}` : talk.no;
+      const text = success ? `${talk.yes}${again ? ' Kamu boleh lempar dadu lagi!' : ''}` : game.bonus ? 'Belum tepat, kita kembali ke petak tadi, ya!' : talk.no;
       $('result').textContent = text;
       success ? sfx.good() : sfx.bad();
       speak(text);
@@ -350,10 +368,12 @@ function renderPanel({ rolling = false } = {}) {
   }
   const now = game.players[game.turn];
   const dice = game.dice.length ? game.dice : Array(BOARDS[game.size].dice).fill(1);
+  const choice = Boolean(game.bonus) && !busy;
   const sum = `${dice.join(' + ')}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b)}` : ''}`;
   $('panel').innerHTML = `
-    <div class="turn-title"><div class="face">${art(now.token)}</div><h2>${game.bonus && !busy ? `${esc(now.name)}, lempar lagi!` : `Giliran ${esc(now.name)}`}</h2></div>
-    <button type="button" class="roll" id="roll" ${busy ? 'disabled' : ''}><span class="dice" id="dice">${diceFaces(dice, rolling)}</span>${busy ? `Dadu: ${rolling ? '...' : sum}` : 'Lempar dadu'}</button>
+    <div class="turn-title"><div class="face">${art(now.token)}</div><h2>${choice ? `${esc(now.name)}, mau lempar lagi?` : `Giliran ${esc(now.name)}`}</h2></div>
+    <button type="button" class="roll" id="roll" ${busy ? 'disabled' : ''}><span class="dice" id="dice">${diceFaces(dice, rolling)}</span>${busy ? `Dadu: ${rolling ? '...' : sum}` : choice ? 'Lempar lagi' : 'Lempar dadu'}</button>
+    ${choice ? `<button type="button" class="pass" id="pass">Cukup</button><p class="hint">${riskText()}</p>` : ''}
     <div class="players">${game.players.map((p, i) => `<div class="player ${i === game.turn ? 'now' : ''}"><div class="face">${art(p.token)}</div><b>${esc(p.name)}</b><span>Petak ${p.cell}</span></div>`).join('')}</div>
     <button type="button" class="add" id="new-game" ${busy ? 'disabled' : ''}>Permainan baru</button>`;
 }
@@ -400,6 +420,13 @@ $('panel').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || busy) return;
   if (b.id === 'roll') return rollDice();
+  if (b.id === 'pass') {
+    nextTurn();
+    save(GAME_KEY, game);
+    placeTokens();
+    renderPanel();
+    return $('roll').focus({ preventScroll: true });
+  }
   if (b.id === 'start') return startGame(settings.players);
   if (b.id === 'replay') return startGame(game.players);
   if (b.id === 'new-game') {
@@ -451,7 +478,7 @@ function renderSettings() {
     <fieldset><legend>Kesempatan menjawab</legend>${segment('tries', [[1, '1 kali'], [2, '2 kali'], [3, '3 kali']], settings.tries)}</fieldset>
     <fieldset><legend>Pertanyaan setiap selesai melangkah</legend>${segment('quiz', [[1, 'Ada'], [0, 'Hanya di tangga dan ular']], settings.quiz)}</fieldset>
     ${settings.quiz ? `<fieldset><legend>Jawaban benar boleh lempar lagi</legend>${segment('bonus', [[0, 'Tidak'], [1, '1 kali'], [2, '2 kali'], [99, 'Terus']], settings.bonus)}
-      <p class="hint">Paling banyak dalam satu giliran, supaya pemain lain tidak menunggu terlalu lama.</p></fieldset>` : ''}
+      <p class="hint">Paling banyak dalam satu giliran, supaya pemain lain tidak menunggu terlalu lama. Setiap lemparan tambahan soalnya naik satu tingkat, dan jawaban salah mengembalikan pion ke petak semula. Pemain boleh memilih berhenti.</p></fieldset>` : ''}
     <section><h3>Jenis tantangan</h3><p class="hint" id="skill-note">Matikan yang belum cocok, dan pilih tingkat masing-masing.</p><div class="skills">${SKILLS.map(s => {
       const { on, level } = settings.skills[s.id];
       return `<div class="skill ${on ? '' : 'no'}" id="skill-${s.id}"><div class="pic">${art(s.art)}</div><div><h3>${s.name}</h3><p>${s.about[level]}</p></div>
