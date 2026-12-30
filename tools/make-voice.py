@@ -17,7 +17,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VOICES = {'id': ('id_ID-news_tts', 0.88), 'en': ('en_US-kristin', 0.88)}
 # Ejaan khusus supaya diucapkan dengan benar.
 SAY = {'id': {}, 'en': {}}
-TAKES = 4
+TAKES = int(os.environ.get('TAKES', 4))
+SPEEDS = [1, 0.9, 1.08, 0.82]  # dicoba bergantian
 
 
 def setup(models, lang):
@@ -53,8 +54,8 @@ def record(text):
     if not re.search(r'[.!?]$', say):
         say += '.'
     best = None
-    for _ in range(TAKES):
-        made = tts.generate(say[0].upper() + say[1:], sid=0, speed=VOICES[LANG][1])
+    for take in range(TAKES):
+        made = tts.generate(say[0].upper() + say[1:], sid=0, speed=VOICES[LANG][1] * SPEEDS[take % 4])
         x, rate = np.array(made.samples, 'float32'), made.sample_rate
         loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
         x = x[max(0, loud[0] - rate // 50):loud[-1] + rate // 12]
