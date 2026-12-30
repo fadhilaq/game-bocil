@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, SIZES, GAP, lineDistance, makeBoard, jumpAt, cellAt, coordOf, cellAfterChallenge, cellAfterRoll } from '../ular-tangga/js/board.js';
 import { readFileSync } from 'node:fs';
+import { voiceLines } from '../tools/voice-lines.mjs';
 import { buildSw } from '../tools/build-sw.mjs';
 import { newRecords, profileOf, levelFor, recordAnswer, dueReview, reportOf, finishGame, ranking } from '../ular-tangga/js/records.js';
 import { ADULT_KINDS, FACTS, makeAdultChallenge } from '../ular-tangga/js/adult.js';
@@ -147,6 +148,15 @@ test('every child gets a sticker and results are ranked', () => {
   finishGame(records, { players: [{ name: 'Kiddo', token: 'panda' }], winner: 0, team: true, size: 5, at: 99 });
   assert.equal(Object.keys(records.players).length, 2, 'default names are the same player in both languages');
   assert.equal(profileOf(records, players[0]).teamWins, 1);
+});
+
+test('every fixed sentence has a recording (run: tools/make-voice.py)', () => {
+  for (const lang of ['id', 'en']) {
+    const file = name => readFileSync(new URL(`../ular-tangga/voice/${lang}.${name}`, import.meta.url));
+    const index = JSON.parse(file('json'));
+    assert.deepEqual(voiceLines(lang).filter(line => !index[line]), []);
+    assert.equal(Math.max(...Object.values(index).map(([start, length]) => start + length)), file('bin').length);
+  }
 });
 
 test('sw.js lists the current files (run: node tools/build-sw.mjs)', () => {

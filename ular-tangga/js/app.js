@@ -8,7 +8,7 @@ import { TEXT } from './text.js';
 import { newRecords, profileOf, levelFor, recordAnswer, dueReview, finishGame, profileKey } from './records.js';
 import { esc, recordsHtml } from './recordsView.js';
 import { watchUpdates, keepData } from '../../pwa.js';
-import { speak, speakAndWait, setSound, setMusic, setLang, sfx, hasVoice } from './sound.js';
+import { speak, speakAndWait, setSound, setMusic, setLang, setVoice, sfx, hasVoice } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -31,6 +31,7 @@ const jumpCount = (size, kind) => {
 const settings = {
   lang: TEXT[saved.lang] ? saved.lang : 'id',
   sound: saved.sound ?? true,
+  voice: saved.voice ?? 1, // 1 = rekaman, 0 = suara perangkat
   music: saved.music ?? true,
   seconds: saved.seconds ?? 7, // batas waktu orang dewasa
   tries: saved.tries ?? 2,
@@ -223,7 +224,7 @@ const hopPoints = (a, b) => {
 };
 
 // ---------- Giliran ----------
-const say = (text, options) => { $('status').textContent = text; speak(text, options); };
+const say = (text, options) => { $('status').textContent = [].concat(text).join(' '); speak(text, options); };
 
 function setBusy(value) {
   busy = value;
@@ -237,10 +238,8 @@ const actor = () => (game.team && game.turn === 0 ? game.team.members[game.team.
 const childLevel = id => (settings.auto ? levelFor(profileOf(records, actor()), id, settings.skills[id].level) : settings.skills[id].level);
 // Setiap lemparan tambahan menaikkan soal satu tingkat, paling tinggi Sulit.
 const levelNow = id => Math.min(2, childLevel(id) + (game.bonus || 0));
-const riskText = () => {
-  const harder = actor().adult || SKILLS.some(({ id }) => settings.skills[id].on && levelNow(id) > childLevel(id));
-  return `${harder ? tx.harder : ''}${tx.risk(game.players[game.turn].cell)}`;
-};
+const isHarder = () => actor().adult || SKILLS.some(({ id }) => settings.skills[id].on && levelNow(id) > childLevel(id));
+const riskText = () => `${isHarder() ? `${tx.harder} ` : ''}${tx.risk(game.players[game.turn].cell)}`;
 
 const throwDice = () => Array.from({ length: BOARDS[board.size].dice }, () => 1 + Math.floor(Math.random() * 6));
 
@@ -256,8 +255,8 @@ async function throwAndWalk({ aloud = false, queue = false } = {}) {
   for (let n = 0; n < 6; n++) { showDice(throwDice()); await wait(110); }
   game.dice = dice;
   renderPanel();
-  say(tx.sayDice(actor().name, dice, total), { queue });
-  await wait(two ? 2200 : aloud ? 1300 : 900);
+  say([actor().name, tx.sayDice(dice, total)], { queue, name: true });
+  await wait(two ? 2800 : aloud ? 1600 : 900);
 
   const target = cellAfterRoll(board, player.cell, total);
   for (let step = 1; player.cell < target; step++) {
@@ -309,9 +308,10 @@ function win(i) {
     celebrate();
     say(game.team ? tx.sayTeamWin : tx.sayWin(game.players[i].name), { queue: true });
   }
-  game.prizes.forEach(p => speak(prizeText(p), { queue: true }));
+  game.prizes.forEach(p => speak([p.name, tx.sayPrize(stickerName(p))], { queue: true, name: true }));
 }
-const prizeText = ({ name, art: id }) => tx.prize(name, inLang(STICKERS.find(s => s.art === id).name, settings.lang));
+const stickerName = prize => inLang(STICKERS.find(s => s.art === prize.art).name, settings.lang);
+const prizeText = prize => tx.prize(prize.name, stickerName(prize));
 
 function settle() {
   save(GAME_KEY, game);
@@ -346,7 +346,7 @@ async function rollDice() {
   if (player.cell === board.last) win(i);
   else if (success && bonus) {
     game.bonus = (game.bonus || 0) + 1;
-    say(tx.sayAgain + riskText(), { queue: true });
+    say([tx.sayAgain, ...(isHarder() ? [tx.harder] : []), tx.sayRisk], { queue: true });
   } else await endTurn();
   settle();
 }
@@ -441,11 +441,10 @@ function askChallenge(type, again) {
       }
       buttons.forEach(b => { b.disabled = true; });
       if (!success) buttons.forEach(b => { if (b.dataset.i && c.options[b.dataset.i].ok) b.classList.add('right'); });
-      const text = success ? `${talk.yes}${again ? tx.yesAgain : ''}` : `${late ? tx.timeUp : ''}${game.bonus ? tx.noBonus : talk.no}`;
-      $('result').textContent = text;
+      const text = success ? [talk.yes, ...(again ? [tx.yesAgain] : [])] : [...(late ? [tx.timeUp] : []), game.bonus ? tx.noBonus : talk.no];
+      $('result').textContent = text.join(' ');
       success ? sfx.good() : sfx.bad();
-      speak(text);
-      await wait(success && !again ? 2200 : 3200);
+      await Promise.race([Promise.all([speak(text), wait(success && !again ? 2200 : 3000)]), wait(6000)]);
       box.close();
       resolve(success);
     }
@@ -489,7 +488,7 @@ function askChallenge(type, again) {
       if (c.kind === 'choice') button.disabled = true;
       else setTimeout(() => button.classList.remove('wrong'), 500);
       $('result').textContent = tx.tryAgain;
-      speak(`${tx.tryAgain} ${c.prompt}`);
+      speak([tx.tryAgain, c.prompt]);
     };
   });
 }
@@ -638,8 +637,9 @@ const memberPicture = m => (m.photo ? `<img src="${esc(m.photo)}" alt="">` : art
 function renderSettings() {
   $('settings').innerHTML = `
     <div class="bar"><h2 id="set-title">${tx.setTitle}</h2><button type="button" id="close-settings">${tx.done}</button></div>
-    ${hasVoice() === false ? `<p class="hint">${tx.noVoice}</p>` : ''}
+    ${!settings.voice && hasVoice() === false ? `<p class="hint">${tx.noVoice}</p>` : ''}
     <button type="button" class="add" id="open-report">${tx.openReport}</button>
+    <fieldset><legend>${tx.voice}</legend>${segment('voice', [[1, tx.recorded], [0, tx.device]], settings.voice)}<p class="hint">${tx.voiceHint}</p></fieldset>
     <fieldset><legend>${tx.auto}</legend>${segment('auto', [[1, tx.on], [0, tx.off]], settings.auto)}<p class="hint">${tx.autoHint}</p></fieldset>
     <fieldset><legend>${tx.allLevels}</legend>${segment('all', levelItems(), commonLevel())}</fieldset>
     <fieldset><legend>${tx.tries}</legend>${segment('tries', [1, 2, 3].map(n => [n, tx.times(n)]), settings.tries)}</fieldset>
@@ -685,7 +685,7 @@ $('settings').addEventListener('change', async e => {
   const el = e.target;
   const d = el.dataset;
   if (el.name === 'all') setAllLevels(+el.value);
-  else if (['tries', 'seconds', 'quiz', 'bonus', 'auto'].includes(el.name)) settings[el.name] = +el.value;
+  else if (['tries', 'seconds', 'quiz', 'bonus', 'auto', 'voice'].includes(el.name)) { settings[el.name] = +el.value; setVoice(settings.voice); }
   else if (el.name?.startsWith('lv-')) settings.skills[el.name.slice(3)].level = +el.value;
   else if (d.skill) {
     if (!el.checked && SKILLS.filter(s => settings.skills[s.id].on).length === 1) {
@@ -779,6 +779,7 @@ function showNav() {
   navButton('open-settings', ICONS.settings, tx.settings);
   $('sound').setAttribute('aria-pressed', settings.sound);
   $('music').setAttribute('aria-pressed', settings.music);
+  setVoice(settings.voice);
   setLang(settings.lang);
   setSound(settings.sound);
   setMusic(settings.music);

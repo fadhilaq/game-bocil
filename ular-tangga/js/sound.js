@@ -1,47 +1,132 @@
 // Suara: membacakan soal, efek bunyi sederhana, dan musik latar.
+// Kalimat yang ada rekamannya diputar dari berkas voice/; sisanya (misalnya nama) memakai suara perangkat.
 const synth = window.speechSynthesis;
 let on = true;
 let audio;
 let lang = 'id';
 
-export const setLang = value => { lang = value; synth?.cancel(); };
+function openAudio() {
+  // Supaya suara tetap terdengar di iPhone yang tombol senyapnya aktif.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* tidak didukung */ }
+  audio ||= new AudioContext();
+  audio.resume();
+  return audio;
+}
 
-export const setSound = value => { on = value; if (!on) synth?.cancel(); };
+export const setSound = value => { on = value; if (!on) hush(); };
+export const setLang = value => { if (value !== lang) hush(); lang = value; loadPack(value); };
 
 const voice = () => (synth?.getVoices() || []).find(v => (lang === 'en' ? /^en\b/i : /^(id|in)\b/i).test(v.lang.replace('_', '-')));
 
 // true = ada, false = tidak ada, null = belum diketahui (daftar suara belum dimuat).
 export const hasVoice = () => (synth && !synth.getVoices().length ? null : Boolean(voice()));
 
-// Selesai saat ucapannya selesai, atau paling lama setelah limit milidetik.
-export function speakAndWait(text, limit) {
-  if (!on || !synth?.getVoices().length) return speak(text);
+// ---------- Rekaman ----------
+// Satu paket untuk setiap bahasa: id.bin berisi semua potongan MP3, id.json berisi { kalimat: [mulai, panjang] }.
+const packs = {};
+const decoded = new Map();
+let recorded = true;
+export const setVoice = value => { recorded = Boolean(value); loadPack(lang); };
+
+async function loadPack(id) {
+  if (!recorded || packs[id]) return;
+  packs[id] = { index: {} };
+  try {
+    const get = async (name, type) => { const r = await fetch(new URL(`../voice/${id}.${name}`, import.meta.url)); if (!r.ok) throw new Error(r.status); return r[type](); };
+    const [index, bytes] = await Promise.all([get('json', 'json'), get('bin', 'arrayBuffer')]);
+    packs[id] = { index, bytes };
+  } catch { delete packs[id]; }
+}
+
+const clipOf = text => (recorded && packs[lang]?.index[text] ? { pack: packs[lang], at: packs[lang].index[text] } : null);
+
+async function decode({ pack, at: [start, length] }) {
+  const key = `${lang}${start}`;
+  if (!decoded.has(key)) {
+    if (decoded.size > 60) decoded.delete(decoded.keys().next().value);
+    decoded.set(key, await openAudio().decodeAudioData(pack.bytes.slice(start, start + length)));
+  }
+  return decoded.get(key);
+}
+
+// ---------- Antrean ucapan ----------
+let line = []; // yang menunggu
+let current = null; // yang sedang diucapkan
+
+function hush() {
+  const stopped = [current, ...line].filter(Boolean);
+  line = [];
+  current = null;
+  stopped.forEach(item => { item.stop?.(); item.done?.(); });
+  synth?.cancel();
+}
+
+function next() {
+  if (current || !line.length) return;
+  const item = line.shift();
+  current = item;
+  const finish = () => {
+    if (current !== item) return;
+    current = null;
+    item.done?.();
+    next();
+  };
+  if (item.clip) playClip(item, finish).catch(() => { if (current === item) sayWithDevice(item, finish); });
+  else sayWithDevice(item, finish);
+}
+
+async function playClip(item, finish) {
+  const buffer = await decode(item.clip);
+  if (current !== item) return;
+  const source = openAudio().createBufferSource();
+  source.buffer = buffer;
+  source.connect(audio.destination);
+  source.onended = finish;
+  item.stop = () => source.stop();
+  source.start();
+  setTimeout(finish, buffer.duration * 1000 + 700); // kalau browser menahan bunyinya
+}
+
+function sayWithDevice(item, finish) {
+  if (!synth) return finish();
+  const words = new SpeechSynthesisUtterance(item.text);
+  words.lang = lang === 'en' ? 'en-US' : 'id-ID';
+  words.rate = item.rate;
+  words.pitch = 1.15;
+  const match = voice();
+  if (match) words.voice = match;
+  words.onend = finish;
+  words.onerror = finish;
+  item.words = words; // disimpan supaya tidak dibuang browser sebelum selesai
+  synth.speak(words);
+  setTimeout(finish, 2500 + item.text.length * 130);
+}
+
+// text boleh berupa beberapa bagian yang diucapkan berurutan. Dengan name: true, bagian pertama
+// adalah nama pemain: kalau tidak ada rekamannya, nama dilewati dan sisanya tetap memakai rekaman.
+export function speak(text, { queue = false, rate = 0.85, name = false } = {}) {
+  if (!on) return Promise.resolve();
+  if (!queue) hush();
+  let parts = [].concat(text);
+  if (name && !clipOf(parts[0]) && parts.slice(1).every(clipOf)) parts = parts.slice(1);
+  else if (!parts.every(clipOf)) parts = [parts.join(' ')];
   return new Promise(done => {
-    const line = speak(text, { rate: 1.1 });
-    line.onend = done;
-    line.onerror = done;
-    setTimeout(done, limit);
+    parts.forEach((part, i) => line.push({ text: part, clip: clipOf(part), rate, done: i === parts.length - 1 ? done : null }));
+    next();
   });
 }
 
-export function speak(text, { queue = false, rate = 0.85 } = {}) {
-  if (!on || !synth) return null;
-  if (!queue) synth.cancel();
-  const line = new SpeechSynthesisUtterance(text);
-  line.lang = lang === 'en' ? 'en-US' : 'id-ID';
-  line.rate = rate;
-  line.pitch = 1.15;
-  const match = voice();
-  if (match) line.voice = match;
-  synth.speak(line);
-  return line;
+// Selesai saat ucapannya selesai, atau paling lama setelah limit milidetik.
+export function speakAndWait(text, limit) {
+  const spoken = speak(text, { rate: 1.1 });
+  if (!on || (!clipOf(text) && !synth?.getVoices().length)) return null;
+  return Promise.race([spoken, new Promise(done => setTimeout(done, limit))]);
 }
 
 function tone(freq, at = 0, length = 0.15, to = freq) {
   if (!on) return;
   try {
-    audio ||= new AudioContext();
-    audio.resume();
+    openAudio();
     const start = audio.currentTime + at;
     const osc = audio.createOscillator();
     const gain = audio.createGain();
@@ -99,7 +184,7 @@ function note(midi, at, length, level, type) {
 
 function playAhead() {
   // Musik mengecil selama soal dibacakan supaya tetap jelas terdengar.
-  volume.gain.setTargetAtTime(synth?.speaking ? LOUD * 0.25 : LOUD, audio.currentTime, 0.12);
+  volume.gain.setTargetAtTime(current ? LOUD * 0.25 : LOUD, audio.currentTime, 0.12);
   if (audio.state !== 'running') return;
   if (nextAt < audio.currentTime) nextAt = audio.currentTime + 0.05;
   for (; nextAt < audio.currentTime + 0.6; nextAt += BEAT, step = (step + 1) % MELODY.length) {
@@ -119,8 +204,7 @@ function updateMusic() {
   // Browser baru mengizinkan bunyi setelah layar disentuh.
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try {
-    audio ||= new AudioContext();
-    audio.resume();
+    openAudio();
     if (!volume) { volume = audio.createGain(); volume.gain.value = 0; volume.connect(audio.destination); }
     timer = setInterval(playAhead, 200);
     playAhead();

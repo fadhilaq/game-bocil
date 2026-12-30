@@ -45,3 +45,9 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 ## Credits
 
 The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. Pictures in Ular Tangga Ceria are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
+
+The recorded voices in `ular-tangga/voice/` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl). The Indonesian recordings are for non-commercial use only (CC BY-NC-SA 4.0), see `ular-tangga/voice/LICENSE.txt`.
+
+## Voice recordings
+
+Every fixed sentence in Ular Tangga Ceria has a recording. After changing or adding a sentence, run `tools/make-voice.py` again (the instructions are at the top of that file), then `node tools/build-sw.mjs`. A sentence without a recording is read by the device's own voice.
