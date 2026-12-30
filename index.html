@@ -6,7 +6,10 @@
   <title>Game Bocil</title>
   <meta name="description" content="Kumpulan permainan web untuk anak balita.">
   <meta name="theme-color" content="#ffcf33">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="fonts/baloo2.css">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; padding: 24px; background: #ffcf33; color: #2a1745; font: 500 18px/1.4 'Baloo 2', 'Nunito', system-ui, sans-serif; }
@@ -15,6 +18,8 @@
     a { display: block; height: 100%; padding: 20px; border-radius: 28px; background: #fff; color: inherit; text-align: center; text-decoration: none; font-size: 26px; font-weight: 800; }
     a:focus-visible { outline: 5px solid #1d4fb8; outline-offset: 3px; }
     a span { display: block; font-size: 96px; line-height: 1.3; }
+    button { display: block; margin: 28px auto 0; min-height: 52px; padding: 8px 24px; border: 0; border-radius: 16px; background: #1d4fb8; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    [hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -23,5 +28,18 @@
     <!-- Satu <li> untuk setiap permainan. -->
     <li><a href="ular-tangga/"><span aria-hidden="true">🐍</span>Ular Tangga Ceria</a></li>
   </ul>
+  <button type="button" id="install" hidden>Pasang di perangkat ini</button>
+  <button type="button" id="update" hidden>Versi baru siap. Perbarui</button>
+  <script type="module">
+    import { watchUpdates } from './pwa.js';
+    const [install, update] = ['install', 'update'].map(id => document.getElementById(id));
+    // Hanya muncul di browser yang mendukung (Chrome dan Edge). Di iPhone dan iPad: Bagikan, lalu Tambah ke Layar Utama.
+    addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      install.hidden = false;
+      install.onclick = () => { install.hidden = true; event.prompt(); };
+    });
+    watchUpdates(apply => { update.hidden = false; update.onclick = apply; });
+  </script>
 </body>
 </html>

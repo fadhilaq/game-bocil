@@ -13,16 +13,28 @@ const voice = () => (synth?.getVoices() || []).find(v => (lang === 'en' ? /^en\b
 // true = ada, false = tidak ada, null = belum diketahui (daftar suara belum dimuat).
 export const hasVoice = () => (synth && !synth.getVoices().length ? null : Boolean(voice()));
 
-export function speak(text, { queue = false } = {}) {
-  if (!on || !synth) return;
+// Selesai saat ucapannya selesai, atau paling lama setelah limit milidetik.
+export function speakAndWait(text, limit) {
+  if (!on || !synth?.getVoices().length) return speak(text);
+  return new Promise(done => {
+    const line = speak(text, { rate: 1.1 });
+    line.onend = done;
+    line.onerror = done;
+    setTimeout(done, limit);
+  });
+}
+
+export function speak(text, { queue = false, rate = 0.85 } = {}) {
+  if (!on || !synth) return null;
   if (!queue) synth.cancel();
   const line = new SpeechSynthesisUtterance(text);
   line.lang = lang === 'en' ? 'en-US' : 'id-ID';
-  line.rate = 0.85;
+  line.rate = rate;
   line.pitch = 1.15;
   const match = voice();
   if (match) line.voice = match;
   synth.speak(line);
+  return line;
 }
 
 function tone(freq, at = 0, length = 0.15, to = freq) {
