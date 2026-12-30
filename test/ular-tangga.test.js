@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARDS, SIZES, GAP, lineDistance, makeBoard, jumpAt, cellAt, coordOf, cellAfterChallenge, cellAfterRoll } from '../ular-tangga/js/board.js';
-import { ADULT_KINDS, makeAdultChallenge } from '../ular-tangga/js/adult.js';
+import { readFileSync } from 'node:fs';
+import { buildSw } from '../tools/build-sw.mjs';
+import { newRecords, profileOf, levelFor, recordAnswer, dueReview, reportOf, finishGame, ranking } from '../ular-tangga/js/records.js';
+import { ADULT_KINDS, FACTS, makeAdultChallenge } from '../ular-tangga/js/adult.js';
 import { TEXT } from '../ular-tangga/js/text.js';
-import { SKILLS, DEFAULT_FAMILY, makeChallenge, nextSkill } from '../ular-tangga/js/challenges.js';
+import { SKILLS, STICKERS, DEFAULT_FAMILY, makeChallenge, nextSkill } from '../ular-tangga/js/challenges.js';
 import { hasArt } from '../ular-tangga/js/art.js';
 
 test('boards number back and forth', () => {
@@ -96,4 +99,56 @@ test('adult questions have four different answers, one of them right', () => {
 test('both languages have the same texts', () => {
   const shape = o => Object.entries(o).map(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? [k, shape(v)] : [k, typeof v])).sort();
   assert.deepEqual(shape(TEXT.en), shape(TEXT.id));
+});
+
+test('adult facts are complete and not repeated', () => {
+  for (const facts of FACTS) for (const [id, en, answers] of facts) assert.ok(id && en && answers.length === 4);
+  const asks = FACTS.flat().map(f => f[0] + f[2][0]);
+  assert.equal(new Set(asks).size, asks.length);
+});
+
+test('levels follow the child, and start again when a parent changes them', () => {
+  const child = profileOf(newRecords(), { name: 'Adik', token: 'panda' });
+  const answer = (result, options) => recordAnswer(child, 'warna', 0, result, options);
+  answer('first'); answer('first'); answer('first', { extra: true });
+  assert.equal(levelFor(child, 'warna', 0), 0);
+  answer('first');
+  assert.equal(levelFor(child, 'warna', 0), 1);
+  answer('wrong'); answer('first'); answer('wrong');
+  assert.equal(levelFor(child, 'warna', 0), 1);
+  answer('wrong');
+  assert.equal(levelFor(child, 'warna', 0), 0);
+  for (let i = 0; i < 20; i++) answer('first');
+  assert.equal(levelFor(child, 'warna', 0), 2);
+  assert.equal(levelFor(child, 'warna', 1), 1);
+  assert.deepEqual(reportOf(child).find(r => r.id === 'warna').state, 'strong');
+});
+
+test('a missed topic comes back on the third question after it', () => {
+  const child = profileOf(newRecords(), { name: 'Adik', token: 'panda' });
+  const skills = Object.fromEntries(SKILLS.map(s => [s.id, { on: true, level: 0 }]));
+  recordAnswer(child, 'warna', 0, 'wrong');
+  assert.deepEqual([1, 2, 3, 4].map(() => dueReview(child, skills)), [null, null, 'warna', null]);
+  recordAnswer(child, 'warna', 0, 'wrong');
+  skills.warna.on = false;
+  assert.deepEqual([1, 2, 3].map(() => dueReview(child, skills)), [null, null, null]);
+});
+
+test('every child gets a sticker and results are ranked', () => {
+  const records = newRecords();
+  const players = [{ name: 'Adik', token: 'panda' }, { name: 'Ibu', token: 'frog', adult: true }];
+  for (let i = 0; i < STICKERS.length + 2; i++) assert.equal(finishGame(records, { players, winner: i % 3 ? 1 : 0, size: 5, at: i }).length, 1);
+  const [ibu, adik] = ranking(records);
+  assert.equal(ibu.name, 'Ibu');
+  assert.equal(ibu.wins + adik.wins, STICKERS.length + 2);
+  assert.equal(Object.keys(adik.stickers).length, STICKERS.length);
+  assert.deepEqual(ibu.stickers, {});
+  assert.equal(records.history.length, 30);
+  finishGame(records, { players: [{ name: 'Kiddo', token: 'panda' }], winner: 0, team: true, size: 5, at: 99 });
+  assert.equal(Object.keys(records.players).length, 2, 'default names are the same player in both languages');
+  assert.equal(profileOf(records, players[0]).teamWins, 1);
+});
+
+test('sw.js lists the current files (run: node tools/build-sw.mjs)', () => {
+  assert.equal(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), buildSw());
 });

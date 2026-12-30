@@ -1,10 +1,10 @@
 # Game Bocil
 
-Web games for my toddler. Plain HTML, CSS and JavaScript, with no build step.
+Web games for my toddler. Plain HTML, CSS and JavaScript. They can be installed as one app and work offline.
 
 | Game | Folder | About |
 | --- | --- | --- |
-| Ular Tangga Ceria | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, and harder timed questions for adults |
+| Ular Tangga Ceria | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, harder timed questions for adults, a team mode, stickers, a leaderboard and a progress report |
 
 ## Run locally
 
@@ -24,6 +24,18 @@ Requires Node.js 22 or newer.
 node --test
 ```
 
+## Publish a change
+
+After changing any file, refresh the file list that makes offline play and updates work:
+
+```bash
+node tools/build-sw.mjs
+```
+
+`node --test` fails if this was forgotten. Devices download a new version completely in the background, then use it when the player presses the update button or next opens the page. Saved names, photos and stickers are kept.
+
+On `localhost` the offline copy is switched off. Add `?sw` to the address to test it.
+
 ## Add a game
 
 1. Put it in its own folder with an `index.html`.
@@ -32,4 +44,4 @@ node --test
 
 ## Credits
 
-Pictures in Ular Tangga Ceria are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
+The font is [Baloo 2](https://github.com/EkType/Baloo2), SIL Open Font License. Pictures in Ular Tangga Ceria are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.

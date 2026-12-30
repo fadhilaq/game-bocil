@@ -59,14 +59,21 @@ const TRAITS = [
   ['zebra', 'zebra', 'zebra', 'Hewan apa yang belang hitam putih?', 'Which animal has black and white stripes?'], ['monkey', 'monyet', 'monkey', 'Hewan apa yang suka memanjat pohon dan makan pisang?', 'Which animal likes climbing trees and eating bananas?'],
 ].map(([art, id, en, ...ask]) => ({ art, name: [id, en], ask }));
 
+// Semua stiker yang bisa dikumpulkan di album.
+export const STICKERS = [
+  ...ANIMALS, ...[SOUNDS.find(a => a.art === 'goat'), ...TRAITS.filter(a => ['bird', 'kangaroo', 'zebra'].includes(a.art))].map(({ art, name }) => ({ art, name })), ...THINGS,
+  ...[['strawberry', 'stroberi', 'strawberry'], ['watermelon', 'semangka', 'watermelon'], ['cookie', 'kue kering', 'cookie'], ['teddy-bear', 'boneka beruang', 'teddy bear'], ['sunflower', 'bunga matahari', 'sunflower'],
+    ['star', 'bintang', 'star'], ['trophy', 'piala', 'trophy']].map(([art, ...name]) => ({ art, name })),
+];
+
 // id bentuk dipakai untuk menggambar.
 export const SHAPES = [
   ['lingkaran', 'circle'], ['persegi', 'square'], ['segitiga', 'triangle'], ['bintang', 'star'], ['hati', 'heart'], ['oval', 'oval'], ['belah ketupat', 'diamond'], ['persegi panjang', 'rectangle'],
 ].map(name => ({ id: name[0], name }));
 
-const NUMBER_WORDS = {
-  id: ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh'],
-  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
+export const NUMBER_WORDS = {
+  id: ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas', 'dua belas'],
+  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
 };
 
 const ACTS = [

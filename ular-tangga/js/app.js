@@ -1,18 +1,21 @@
 import { BOARDS, SIZES, makeBoard, coordOf, jumpAt, cellAfterRoll, cellAfterChallenge } from './board.js';
-import { LEVELS, SKILLS, ROLES, inLang, DEFAULT_FAMILY, makeChallenge, nextSkill } from './challenges.js';
+import { LEVELS, SKILLS, ROLES, STICKERS, NUMBER_WORDS, inLang, DEFAULT_FAMILY, makeChallenge, nextSkill } from './challenges.js';
 import { art } from './art.js';
 import { makeAdultChallenge } from './adult.js';
 import { TEXT } from './text.js';
-import { speak, setSound, setMusic, setLang, sfx, hasVoice } from './sound.js';
+import { newRecords, profileOf, levelFor, recordAnswer, dueReview, finishGame, profileKey } from './records.js';
+import { esc, recordsHtml } from './recordsView.js';
+import { watchUpdates, keepData } from '../../pwa.js';
+import { speak, speakAndWait, setSound, setMusic, setLang, sfx, hasVoice } from './sound.js';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TOKENS = ['cat-face', 'rabbit-face', 'panda', 'tiger-face', 'dog-face', 'frog'];
 const TINTS = ['#ffffff', '#ffe490', '#c9e6ff', '#ffd0d3'];
 const SETTINGS_KEY = 'ular-tangga:settings';
 const GAME_KEY = 'ular-tangga:game';
+const RECORDS_KEY = 'ular-tangga:records';
 
 // ---------- Penyimpanan (hanya di browser ini) ----------
 const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -29,6 +32,8 @@ const settings = {
   music: saved.music ?? true,
   seconds: saved.seconds ?? 7, // batas waktu orang dewasa
   tries: saved.tries ?? 2,
+  mode: saved.mode === 'team' ? 'team' : 'race',
+  auto: saved.auto ?? 1, // 1 = tingkat soal mengikuti kemampuan setiap anak
   quiz: saved.quiz ?? 1, // 1 = ada pertanyaan setiap selesai melangkah
   bonus: saved.bonus ?? 1, // paling banyak lempar lagi dalam satu giliran
   jumps: Object.fromEntries(SIZES.map(s => [s, { ladders: jumpCount(s, 'ladders'), snakes: jumpCount(s, 'snakes') }])),
@@ -41,6 +46,9 @@ let tx = TEXT[settings.lang];
 const saveSettings = () => save(SETTINGS_KEY, settings);
 
 let game = load(GAME_KEY); // { size, ladders, snakes, players: [{ name, token, cell }], turn, bonus, dice: [..], winner }
+// Dalam mode tim, players berisi [pion tim, monyet] dan team = { members: [...], at: giliran siapa }.
+const records = { ...newRecords(), ...load(RECORDS_KEY) };
+const saveRecords = () => save(RECORDS_KEY, records);
 let board;
 let preview; // papan yang terlihat sebelum permainan dimulai
 let busy = false;
@@ -105,6 +113,8 @@ function previewBoard() {
   return preview;
 }
 
+const pieces = () => game?.players || (settings.mode === 'team' ? [settings.players[0], { token: 'monkey' }] : settings.players).map(p => ({ token: p.token, cell: 1 }));
+
 function drawBoard() {
   board = game ? { size: game.size, last: game.size ** 2, ladders: game.ladders, snakes: game.snakes } : previewBoard();
   const { size } = board;
@@ -119,7 +129,7 @@ function drawBoard() {
   $('board').classList.toggle('big', size >= 10);
   $('board').innerHTML = `<div id="tiles" style="grid:repeat(${size},minmax(0,1fr))/repeat(${size},minmax(0,1fr))">${tiles.join('')}</div>
     <svg viewBox="0 0 ${size * 100} ${size * 100}" aria-hidden="true">${board.ladders.map(drawLadder).join('')}${board.snakes.map(drawSnake).join('')}<g class="numbers">${numbers.join('')}</g></svg>
-    ${(game?.players || settings.players).map((p, i) => `<div class="token" id="token-${i}">${art(p.token)}</div>`).join('')}`;
+    ${pieces().map((p, i) => `<div class="token" id="token-${i}">${art(p.token)}</div>`).join('')}`;
   renderProgress();
   placeTokens();
 }
@@ -152,7 +162,7 @@ function setToken(i, [x, y]) {
 
 // Pion yang berbagi petak digeser sedikit agar semuanya terlihat.
 function placeTokens() {
-  const players = game?.players || settings.players.map(() => ({ cell: 1 }));
+  const players = pieces();
   players.forEach((p, i) => {
     const here = players.map((q, n) => (q.cell === p.cell ? n : -1)).filter(n => n >= 0);
     const [x, y] = centre(p.cell);
@@ -193,27 +203,23 @@ function setBusy(value) {
   $('lang').disabled = value;
 }
 
-function nextTurn() {
-  game.bonus = 0;
-  game.turn = (game.turn + 1) % game.players.length;
-  if (game.players.length > 1) say(tx.sayTurn(game.players[game.turn].name), { queue: true });
-}
+// Siapa yang sekarang melempar dan menjawab.
+const actor = () => (game.team && game.turn === 0 ? game.team.members[game.team.at] : game.players[game.turn]);
 
+const childLevel = id => (settings.auto ? levelFor(profileOf(records, actor()), id, settings.skills[id].level) : settings.skills[id].level);
 // Setiap lemparan tambahan menaikkan soal satu tingkat, paling tinggi Sulit.
-const levelNow = id => Math.min(2, settings.skills[id].level + (game.bonus || 0));
+const levelNow = id => Math.min(2, childLevel(id) + (game.bonus || 0));
 const riskText = () => {
-  const player = game.players[game.turn];
-  const harder = player.adult || SKILLS.some(({ id }) => settings.skills[id].on && levelNow(id) > settings.skills[id].level);
-  return `${harder ? tx.harder : ''}${tx.risk(player.cell)}`;
+  const harder = actor().adult || SKILLS.some(({ id }) => settings.skills[id].on && levelNow(id) > childLevel(id));
+  return `${harder ? tx.harder : ''}${tx.risk(game.players[game.turn].cell)}`;
 };
 
-async function rollDice() {
-  if (busy || !game || game.winner != null) return;
-  setBusy(true);
+const throwDice = () => Array.from({ length: BOARDS[board.size].dice }, () => 1 + Math.floor(Math.random() * 6));
+
+// Melempar dadu lalu melangkah. Untuk anak, setiap langkah dihitung dengan suara.
+async function throwAndWalk({ aloud = false, queue = false } = {}) {
   const i = game.turn;
   const player = game.players[i];
-  const start = player.cell;
-  const throwDice = () => Array.from({ length: BOARDS[board.size].dice }, () => 1 + Math.floor(Math.random() * 6));
   const dice = throwDice();
   const total = dice.reduce((a, b) => a + b);
   const two = dice.length > 1;
@@ -222,17 +228,78 @@ async function rollDice() {
   for (let n = 0; n < 6; n++) { showDice(throwDice()); await wait(110); }
   game.dice = dice;
   renderPanel();
-  say(tx.sayDice(player.name, dice, total));
-  await wait(two ? 2200 : 900);
+  say(tx.sayDice(actor().name, dice, total), { queue });
+  await wait(two ? 2200 : aloud ? 1300 : 900);
 
   const target = cellAfterRoll(board, player.cell, total);
   for (let step = 1; player.cell < target; step++) {
     sfx.hop(step);
-    await glide(i, hopPoints(player.cell, player.cell + 1), two ? 240 : 320);
+    await Promise.all([glide(i, hopPoints(player.cell, player.cell + 1), two ? 240 : 320), aloud && speakAndWait(NUMBER_WORDS[settings.lang][step], 900)]);
     player.cell += 1;
     showProgress(i, player.cell);
     await wait(two ? 60 : 110);
   }
+}
+
+async function endTurn() {
+  game.bonus = 0;
+  if (game.team) {
+    await monkeyTurn();
+    if (game.winner != null) return;
+    game.team.at = (game.team.at + 1) % game.team.members.length;
+    game.players[0].token = actor().token; // pion tim memakai gambar yang sedang menjawab
+    $('token-0').innerHTML = art(actor().token);
+    renderProgress();
+  } else game.turn = (game.turn + 1) % game.players.length;
+  if ((game.team?.members || game.players).length > 1) say(tx.sayTurn(actor().name), { queue: true });
+}
+
+// Monyet memakai tangga dan ular seperti pemain lain, tetapi tidak menjawab soal.
+async function monkeyTurn() {
+  game.turn = 1;
+  const monkey = game.players[1];
+  placeTokens();
+  await throwAndWalk({ queue: true });
+  const jump = jumpAt(board, monkey.cell);
+  if (jump) {
+    jump.type === 'ladder' ? sfx.up() : sfx.down();
+    await glide(1, jump.type === 'ladder' ? [centre(jump.from), centre(jump.to)] : snakePath(jump), 1200);
+    monkey.cell = jump.to;
+  }
+  if (monkey.cell === board.last) win(1);
+  else game.turn = 0;
+}
+
+function win(i) {
+  game.winner = i;
+  const players = game.team?.members || game.players;
+  game.prizes = finishGame(records, { players, winner: i, team: Boolean(game.team), size: game.size, at: Date.now() });
+  saveRecords();
+  keepData();
+  if (game.team && i === 1) say(tx.sayMonkeyWin, { queue: true });
+  else {
+    celebrate();
+    say(game.team ? tx.sayTeamWin : tx.sayWin(game.players[i].name), { queue: true });
+  }
+  game.prizes.forEach(p => speak(prizeText(p), { queue: true }));
+}
+const prizeText = ({ name, art: id }) => tx.prize(name, inLang(STICKERS.find(s => s.art === id).name, settings.lang));
+
+function settle() {
+  save(GAME_KEY, game);
+  setBusy(false);
+  placeTokens();
+  renderPanel();
+  $('roll')?.focus({ preventScroll: true });
+}
+
+async function rollDice() {
+  if (busy || !game || game.winner != null) return;
+  setBusy(true);
+  const i = game.turn;
+  const player = game.players[i];
+  const start = player.cell;
+  await throwAndWalk({ aloud: !actor().adult });
 
   // Setiap langkah berakhir dengan satu pertanyaan, kecuali di garis akhir. Jawaban benar = boleh lempar lagi.
   // Lemparan tambahan berisiko: soalnya lebih sulit, dan jawaban salah mengembalikan pion ke petak semula.
@@ -245,21 +312,15 @@ async function rollDice() {
     sfx.down();
     await glide(i, [centre(player.cell), centre(start)], 900);
     player.cell = start;
+    showProgress(i, start);
   }
 
-  if (player.cell === board.last) {
-    game.winner = i;
-    celebrate();
-    say(tx.sayWin(player.name), { queue: true });
-  } else if (success && bonus) {
+  if (player.cell === board.last) win(i);
+  else if (success && bonus) {
     game.bonus = (game.bonus || 0) + 1;
     say(tx.sayAgain + riskText(), { queue: true });
-  } else nextTurn();
-  save(GAME_KEY, game);
-  setBusy(false);
-  placeTokens();
-  renderPanel();
-  $('roll')?.focus({ preventScroll: true });
+  } else await endTurn();
+  settle();
 }
 
 async function runJump(i, player, jump, bonus) {
@@ -308,7 +369,8 @@ function adultChallenge() {
 }
 
 function childChallenge() {
-  lastSkill = nextSkill(settings.skills, lastSkill);
+  const profile = profileOf(records, actor());
+  lastSkill = dueReview(profile, settings.skills) || nextSkill(settings.skills, lastSkill);
   return makeChallenge(lastSkill, levelNow(lastSkill), { lang: settings.lang, family: settings.family });
 }
 
@@ -317,7 +379,7 @@ function askChallenge(type, again) {
   const talk = tx[type];
   const more = again ? tx.whyAgain : '';
   const why = type !== 'quiz' ? `${talk.why}${more}.` : game.bonus ? `${tx.whyBonus}${more}.` : again ? talk.why : tx.whyLast;
-  const { adult } = game.players[game.turn];
+  const { adult } = actor();
   const c = adult ? adultChallenge() : childChallenge();
   const tries = adult ? 1 : settings.tries;
   const box = $('challenge');
@@ -345,6 +407,10 @@ function askChallenge(type, again) {
     const buttons = [...box.querySelectorAll('.opt, [data-judge]')];
     async function finish(success, late) {
       clearInterval(timer);
+      if (!adult) {
+        recordAnswer(profileOf(records, actor()), c.skill, settings.skills[c.skill].level, !success ? 'wrong' : left === tries ? 'first' : 'later', { extra: Boolean(game.bonus) });
+        saveRecords();
+      }
       buttons.forEach(b => { b.disabled = true; });
       if (!success) buttons.forEach(b => { if (b.dataset.i && c.options[b.dataset.i].ok) b.classList.add('right'); });
       const text = success ? `${talk.yes}${again ? tx.yesAgain : ''}` : `${late ? tx.timeUp : ''}${game.bonus ? tx.noBonus : talk.no}`;
@@ -418,11 +484,14 @@ function renderPanel({ rolling = false } = {}) {
   if (!game) return renderSetup();
   if (game.winner != null) {
     const p = game.players[game.winner];
-    $('panel').innerHTML = `<div class="players win"><div class="cup">${art('trophy')}</div><h2>${esc(tx.wins(p.name))}</h2><p>${tx.allGreat}</p></div>
-      <button type="button" class="main" id="replay">${tx.replay}</button><button type="button" class="add" id="new-game">${tx.change}</button>`;
+    const lost = game.team && game.winner === 1;
+    const title = !game.team ? tx.wins(p.name) : lost ? tx.monkeyWins : tx.teamWins;
+    $('panel').innerHTML = `${updateButton()}<div class="players win"><div class="cup">${art(lost ? 'monkey' : 'trophy')}</div><h2>${esc(title)}</h2><p>${lost ? tx.nextTime : tx.allGreat}</p></div>
+      ${(game.prizes || []).map(prize => `<button type="button" class="prize" data-records="album" data-name="${esc(prize.name)}"><span>${art(prize.art)}</span>${esc(prizeText(prize))}</button>`).join('')}
+      <button type="button" class="main" id="replay">${tx.replay}</button>${recordButtons()}<button type="button" class="add" id="new-game">${tx.change}</button>`;
     return;
   }
-  const now = game.players[game.turn];
+  const now = actor();
   const dice = game.dice.length ? game.dice : Array(BOARDS[game.size].dice).fill(1);
   const choice = Boolean(game.bonus) && !busy;
   const sum = `${dice.join(' + ')}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b)}` : ''}`;
@@ -433,8 +502,13 @@ function renderPanel({ rolling = false } = {}) {
     <button type="button" class="add" id="new-game" ${busy ? 'disabled' : ''}>${tx.newGame}</button>`;
 }
 
+// Versi baru hanya ditawarkan di luar permainan yang sedang berjalan.
+let applyUpdate = null;
+const updateButton = () => (applyUpdate ? `<button type="button" class="update" id="update">${tx.update}</button>` : '');
+const recordButtons = () => `<div class="pair"><button type="button" class="add" data-records="album">${tx.album}</button><button type="button" class="add" data-records="ranks">${tx.ranks}</button></div>`;
+
 function renderSetup() {
-  $('panel').innerHTML = `
+  $('panel').innerHTML = `${updateButton()}
     <h2>${tx.who}</h2>
     <div class="players">${settings.players.map((p, i) => `<div class="player">
       <button type="button" class="face" data-token="${i}" aria-label="${tx.changePicture(i + 1)}">${art(p.token)}</button>
@@ -442,6 +516,8 @@ function renderSetup() {
       <label class="adult-tick"><input type="checkbox" id="adult-${i}" data-adult="${i}" ${p.adult ? 'checked' : ''}>${tx.adult}</label>
       ${settings.players.length > 1 ? `<button type="button" class="off" data-remove="${i}" aria-label="${tx.removePlayer(i + 1)}">×</button>` : ''}</div>`).join('')}
       ${settings.players.length < 4 ? `<button type="button" class="add" id="add-player">${tx.addPlayer}</button>` : ''}<p class="hint">${tx.adultHint(settings.seconds)}</p></div>
+    <fieldset><legend>${tx.mode}</legend>${segment('mode', [['race', tx.race], ['team', tx.team]], settings.mode)}
+      ${settings.mode === 'team' ? `<p class="hint">${tx.teamHint}</p>` : ''}</fieldset>
     <fieldset><legend>${tx.cells}</legend>${segment('size', SIZES.map(s => [s, s * s]), settings.size)}
       ${BOARDS[settings.size].dice > 1 ? `<p class="hint">${tx.twoDice}</p>` : ''}</fieldset>
     <fieldset><legend>${tx.jumps(BOARDS[settings.size].max)}</legend><div class="counts">${['ladders', 'snakes'].map(kind => {
@@ -453,17 +529,20 @@ function renderSetup() {
     }).join('')}</div></fieldset>
     <fieldset><legend>${tx.level}</legend>${segment('level', levelItems(), commonLevel())}
       ${commonLevel() === null ? `<p class="hint">${tx.mixed}</p>` : ''}</fieldset>
-    <button type="button" class="main" id="start">${tx.start}</button>`;
+    <button type="button" class="main" id="start">${tx.start}</button>
+    ${recordButtons()}`;
 }
 
-function startGame(players) {
+function startGame(who, team = settings.mode === 'team') {
   const { size, ladders, snakes } = previewBoard();
   preview = null; // permainan berikutnya mendapat papan baru
-  game = { size, ladders, snakes, players: players.map((p, i) => ({ name: p.name.trim() || tx.player(i + 1), token: p.token, adult: Boolean(p.adult), cell: 1 })), turn: 0, bonus: 0, dice: [], winner: null };
+  const people = who.map((p, i) => ({ name: p.name.trim() || tx.player(i + 1), token: p.token, adult: Boolean(p.adult) }));
+  const players = team ? [{ name: tx.teamName, token: people[0].token }, { name: tx.monkey, token: 'monkey' }] : people;
+  game = { size, ladders, snakes, players: players.map(p => ({ ...p, cell: 1 })), team: team ? { members: people, at: 0 } : null, turn: 0, bonus: 0, dice: [], winner: null };
   save(GAME_KEY, game);
   drawBoard();
   renderPanel();
-  say(tx.sayStart(game.players[0].name));
+  say(tx.sayStart(actor().name));
   scrollTo({ top: 0 });
 }
 
@@ -478,14 +557,13 @@ $('panel').addEventListener('click', e => {
   if (!b || busy) return;
   if (b.id === 'roll') return rollDice();
   if (b.id === 'pass') {
-    nextTurn();
-    save(GAME_KEY, game);
-    placeTokens();
-    renderPanel();
-    return $('roll').focus({ preventScroll: true });
+    setBusy(true);
+    return endTurn().then(settle);
   }
   if (b.id === 'start') return startGame(settings.players);
-  if (b.id === 'replay') return startGame(game.players);
+  if (b.id === 'replay') return startGame(game.team?.members || game.players, Boolean(game.team));
+  if (b.id === 'update') return applyUpdate();
+  if (b.dataset.records) return openRecords(b.dataset.records, b.dataset.name);
   if (b.id === 'new-game') {
     // Dua ketukan, supaya anak tidak menghapus permainan tanpa sengaja.
     if (game.winner == null && !b.dataset.sure) {
@@ -520,6 +598,7 @@ $('panel').addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.adult) settings.players[el.dataset.adult].adult = el.checked;
   if (el.dataset.player) settings.players[el.dataset.player].name = el.value;
+  if (el.name === 'mode') { settings.mode = el.value; drawBoard(); renderPanel(); $(`mode-${el.value}`).focus(); }
   if (el.name === 'size') { settings.size = +el.value; drawBoard(); renderPanel(); $(`size-${el.value}`).focus(); }
   if (el.name === 'level') { setAllLevels(+el.value); renderPanel(); $(`level-${el.value}`).focus(); }
   saveSettings();
@@ -532,6 +611,8 @@ function renderSettings() {
   $('settings').innerHTML = `
     <div class="bar"><h2 id="set-title">${tx.setTitle}</h2><button type="button" id="close-settings">${tx.done}</button></div>
     ${hasVoice() === false ? `<p class="hint">${tx.noVoice}</p>` : ''}
+    <button type="button" class="add" id="open-report">${tx.openReport}</button>
+    <fieldset><legend>${tx.auto}</legend>${segment('auto', [[1, tx.on], [0, tx.off]], settings.auto)}<p class="hint">${tx.autoHint}</p></fieldset>
     <fieldset><legend>${tx.allLevels}</legend>${segment('all', levelItems(), commonLevel())}</fieldset>
     <fieldset><legend>${tx.tries}</legend>${segment('tries', [1, 2, 3].map(n => [n, tx.times(n)]), settings.tries)}</fieldset>
     <fieldset><legend>${tx.seconds}</legend>${segment('seconds', [5, 7, 10, 15].map(n => [n, tx.sec(n)]), settings.seconds)}</fieldset>
@@ -576,7 +657,7 @@ $('settings').addEventListener('change', async e => {
   const el = e.target;
   const d = el.dataset;
   if (el.name === 'all') setAllLevels(+el.value);
-  else if (['tries', 'seconds', 'quiz', 'bonus'].includes(el.name)) settings[el.name] = +el.value;
+  else if (['tries', 'seconds', 'quiz', 'bonus', 'auto'].includes(el.name)) settings[el.name] = +el.value;
   else if (el.name?.startsWith('lv-')) settings.skills[el.name.slice(3)].level = +el.value;
   else if (d.skill) {
     if (!el.checked && SKILLS.filter(s => settings.skills[s.id].on).length === 1) {
@@ -613,10 +694,41 @@ $('settings').addEventListener('input', e => {
 $('settings').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b?.id === 'close-settings') $('settings').close();
+  if (b?.id === 'open-report') openRecords('report');
   if (b?.dataset.unphoto) { const m = settings.family[b.dataset.unphoto]; m.photo = ''; saveSettings(); rerenderSettings(`photo-${m.id}`); }
 });
 $('settings').addEventListener('close', () => { if (!game) renderPanel(); });
 $('open-settings').addEventListener('click', () => { renderSettings(); $('settings').showModal(); $('settings').scrollTop = 0; });
+
+// ---------- Album, peringkat, dan rapor ----------
+let shown = {};
+
+function openRecords(view, name) {
+  shown = { view, who: name === undefined ? shown.who : profileKey(name) };
+  renderRecords();
+  $('records').showModal();
+  $('records').scrollTop = 0;
+}
+function renderRecords() { $('records').innerHTML = recordsHtml(shown.view, records, shown.who, tx, settings.lang); }
+
+$('records').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'close-records') return $('records').close();
+  if (b.dataset.say) return speak(b.dataset.say);
+  if (b.dataset.view) shown.view = b.dataset.view;
+  if (b.dataset.who) shown.who = b.dataset.who;
+  if (b.dataset.forget) {
+    if (!b.dataset.sure) {
+      b.dataset.sure = '1';
+      b.textContent = tx.forgetSure;
+      return;
+    }
+    delete records.players[b.dataset.forget];
+    saveRecords();
+  }
+  renderRecords();
+});
 
 // ---------- Tombol atas: bahasa, suara, musik ----------
 const navButton = (id, icon, label) => { $(id).innerHTML = `<span aria-hidden="true">${icon}</span>${label}`; };
@@ -626,6 +738,7 @@ function showNav() {
   document.documentElement.lang = settings.lang;
   document.title = tx.title;
   $('title').textContent = tx.title;
+  $('home').setAttribute('aria-label', tx.home);
   $('board').setAttribute('aria-label', tx.boardLabel);
   $('panel').setAttribute('aria-label', tx.panelLabel);
   $('progress').setAttribute('aria-label', tx.progressLabel);
@@ -642,10 +755,11 @@ function showNav() {
 $('sound').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); showNav(); });
 $('music').addEventListener('click', () => { settings.music = !settings.music; saveSettings(); showNav(); });
 $('lang').addEventListener('click', () => {
-  const before = tx.names;
+  const before = [...tx.names, tx.teamName, tx.monkey];
   settings.lang = settings.lang === 'id' ? 'en' : 'id';
+  const after = [...TEXT[settings.lang].names, TEXT[settings.lang].teamName, TEXT[settings.lang].monkey];
   // Nama bawaan ikut diterjemahkan; nama yang diketik sendiri tidak berubah.
-  for (const p of [...settings.players, ...(game?.players || [])]) if (before.includes(p.name)) p.name = TEXT[settings.lang].names[before.indexOf(p.name)];
+  for (const p of [...settings.players, ...(game?.players || []), ...(game?.team?.members || []), ...(game?.prizes || [])]) if (before.includes(p.name)) p.name = after[before.indexOf(p.name)];
   saveSettings();
   if (game) save(GAME_KEY, game);
   showNav();
@@ -660,3 +774,7 @@ else if (!game.ladders) game = { ...game, ...makeBoard(game.size), bonus: 0, dic
 showNav();
 drawBoard();
 renderPanel();
+watchUpdates(apply => {
+  applyUpdate = apply;
+  if (!game || game.winner != null) $('panel').insertAdjacentHTML('afterbegin', updateButton());
+});
