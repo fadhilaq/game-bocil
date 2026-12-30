@@ -1,6 +1,8 @@
 import { BOARDS, SIZES, makeBoard, coordOf, jumpAt, cellAfterRoll, cellAfterChallenge } from './board.js';
 import { LEVELS, SKILLS, ROLES, STICKERS, NUMBER_WORDS, inLang, DEFAULT_FAMILY, makeChallenge, nextSkill } from './challenges.js';
 import { art } from './art.js';
+import { token, portrait } from './avatars.js';
+import { ICONS, MASCOT, CORNERS } from './icons.js';
 import { makeAdultChallenge } from './adult.js';
 import { TEXT } from './text.js';
 import { newRecords, profileOf, levelFor, recordAnswer, dueReview, finishGame, profileKey } from './records.js';
@@ -12,7 +14,7 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TOKENS = ['cat-face', 'rabbit-face', 'panda', 'tiger-face', 'dog-face', 'frog'];
-const TINTS = ['#ffffff', '#ffe490', '#c9e6ff', '#ffd0d3'];
+const TINTS = ['#fff9e6', '#ffe79b', '#cbe8f6', '#fdd1d6'];
 const SETTINGS_KEY = 'ular-tangga:settings';
 const GAME_KEY = 'ular-tangga:game';
 const RECORDS_KEY = 'ular-tangga:records';
@@ -71,38 +73,56 @@ function snakePath({ from, to }) {
   });
 }
 
+// [badan, garis, corak, perut]
+const SNAKES = [['#9a72d6', '#4b2f7c', '#e9c9a0', '#c3a4ee'], ['#48b8a6', '#1d5f59', '#a9dc7a', '#8fdccb'], ['#f59d3d', '#8f4a17', '#fbd06a', '#fcc684'], ['#e872b4', '#8a2f64', '#fbc3dc', '#f7a9d2'], ['#58bd7b', '#22623e', '#e2ef9a', '#9fdfae'], ['#f0703f', '#8a3216', '#fbb556', '#f9a37c']];
+
 function drawSnake(jump, i) {
-  const [base, dark, dots] = [['#7d35c4', '#55208c', '#ffcf33'], ['#e0562b', '#97310f', '#ffe490'], ['#0f8f8a', '#075b58', '#ffd0d3'], ['#d6367e', '#8d1b4e', '#c9e6ff']][i % 4];
+  const [base, dark, dots, light] = SNAKES[i % SNAKES.length];
   const pts = snakePath(jump);
-  const side = (sign, grow) => pts.map(([x, y], n) => {
+  const normal = n => {
     const a = pts[Math.max(0, n - 1)];
     const b = pts[Math.min(40, n + 1)];
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const w = (n < 4 ? 12 : 13 * (1 - (n / 40) ** 2.5) + 1.5) + grow;
-    return [x - sign * (b[1] - a[1]) / d * w, y + sign * (b[0] - a[0]) / d * w];
-  });
-  const body = grow => `M${[...side(1, grow), ...side(-1, grow).reverse()].map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}Z`;
+    return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d];
+  };
+  const width = n => (n < 4 ? 14 : 15 * (1 - (n / 40) ** 2.5) + 2.5);
+  const line = list => list.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L');
+  const at = (n, k) => { const [nx, ny] = normal(n); return [pts[n][0] + nx * width(n) * k, pts[n][1] + ny * width(n) * k]; };
+  const all = pts.map((_, n) => n);
+  const body = `M${line([...all.map(n => at(n, 1)), ...all.map(n => at(n, -1)).reverse()])}Z`;
+  const [hx, hy] = pts[0];
+  // Lidah menjulur ke arah berlawanan dari badan; wajahnya selalu tegak.
   const angle = Math.atan2(pts[0][1] - pts[4][1], pts[0][0] - pts[4][0]) * 180 / Math.PI + 90;
-  return `<g stroke-linejoin="round"><path d="${body(4)}" fill="${dark}"/><path d="${body(0)}" fill="${base}"/>
-    ${pts.filter((_, n) => n > 4 && n < 34 && n % 4 === 0).map(([x, y], n) => `<circle cx="${x}" cy="${y}" r="${6 - n * 0.4}" fill="${dots}"/>`).join('')}
-    <g transform="translate(${pts[0]}) rotate(${angle})">
-      <path d="M0-20V-36M0-36l-6-8M0-36l6-8" stroke="#d62a24" stroke-width="4" stroke-linecap="round" fill="none"/>
-      <ellipse rx="22" ry="25" fill="${dark}"/><ellipse rx="18.5" ry="21.5" fill="${base}"/>
-      <circle cx="-9" cy="-5" r="7.5" fill="#fff"/><circle cx="9" cy="-5" r="7.5" fill="#fff"/><circle cx="-8" cy="-6" r="3.8" fill="#1c1a1f"/><circle cx="8" cy="-6" r="3.8" fill="#1c1a1f"/>
-      <path d="M-8 9q8 8 16 0" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>
+  return `<g stroke-linejoin="round" stroke-linecap="round">
+    <path d="${body}" transform="translate(4 7)" fill="#5b3422" stroke="#5b3422" stroke-width="5" opacity=".16"/>
+    <g transform="translate(${hx} ${hy}) rotate(${angle})" fill="none" stroke="#c8423f" stroke-width="3.500"><path d="M0-22V-36M0-36l-6-8M0-36l6-8"/></g>
+    <path d="${body}" fill="${base}" stroke="${dark}" stroke-width="4"/>
+    <path d="M${line(all.slice(3, 37).map(n => at(n, 0.55)))}" fill="none" stroke="${light}" stroke-width="6"/>
+    ${all.filter(n => n > 5 && n < 35 && n % 3 === 0).map((n, k) => { const [x, y] = at(n, k % 2 ? -0.45 : -0.1); return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(5 * width(n) / 17).toFixed(1)}" ry="${(3.6 * width(n) / 17).toFixed(1)}" fill="${dots}"/>`; }).join('')}
+    <g transform="translate(${hx} ${hy})">
+      <ellipse rx="25" ry="23" fill="${base}" stroke="${dark}" stroke-width="4"/>
+      <path d="M-15-11Q-9-18 1-18" fill="none" stroke="${light}" stroke-width="5"/>
+      <g fill="#fff" stroke="${dark}" stroke-width="1.500"><ellipse cx="-9" cy="-4" rx="7" ry="8"/><ellipse cx="9" cy="-4" rx="7" ry="8"/></g>
+      <g fill="#2f1b16"><ellipse cx="-8" cy="-3" rx="4.300" ry="5.300"/><ellipse cx="8" cy="-3" rx="4.300" ry="5.300"/></g><g fill="#fff"><circle cx="-6.500" cy="-5.500" r="1.800"/><circle cx="9.500" cy="-5.500" r="1.800"/></g>
+      <g fill="#f58c8c" opacity=".6"><ellipse cx="-17" cy="6" rx="4" ry="2.600"/><ellipse cx="17" cy="6" rx="4" ry="2.600"/></g>
+      <path d="M-8 8q8 3 16 0-1 9-8 9t-8-9z" fill="#a33a48" stroke="${dark}" stroke-width="2"/><path d="M-4 14.500q4-3 8 0-2 2.500-4 2.500t-4-2.500z" fill="#f59aa5"/>
     </g></g>`;
 }
 
-function drawLadder({ from, to }) {
+const LADDERS = [['#e5525a', '#7e2430', '#f8a0a0'], ['#ee7a45', '#87391a', '#fbc09a']];
+
+function drawLadder({ from, to }, i) {
+  const [rail, dark, light] = LADDERS[i % 3 === 2 ? 1 : 0];
   const [x1, y1] = centre(from);
   const [x2, y2] = centre(to);
   const length = Math.hypot(x2 - x1, y2 - y1);
   const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
   const rungs = Math.round(length / 27);
   const lines = Array.from({ length: rungs }, (_, i) => `M${(i + 0.5) * length / rungs}-17v34`).join('');
-  return `<g transform="translate(${x1} ${y1}) rotate(${angle})" stroke-linecap="round" fill="none">
-    <path d="M-8-17H${length + 8}M-8 17H${length + 8}${lines}" stroke="#6b3a12" stroke-width="13"/>
-    <path d="${lines}" stroke="#ffb74a" stroke-width="7"/><path d="M-8-17H${length + 8}M-8 17H${length + 8}" stroke="#e88a1c" stroke-width="7"/></g>`;
+  const rails = `M-8-17H${length + 8}M-8 17H${length + 8}`;
+  return `<g stroke-linecap="round" fill="none"><g transform="translate(${x1 + 4} ${y1 + 7}) rotate(${angle})" stroke="#5b3422" opacity=".16"><path d="${rails}${lines}" stroke-width="11"/></g>
+    <g transform="translate(${x1} ${y1}) rotate(${angle})"><path d="${lines}" stroke="${dark}" stroke-width="11"/><path d="${lines}" stroke="#f9a94f" stroke-width="7"/>
+    <path d="${rails}" stroke="${dark}" stroke-width="13"/><path d="${rails}" stroke="${rail}" stroke-width="9"/><path d="M-6-19H${length + 6}M-6 15H${length + 6}" stroke="${light}" stroke-width="2.500"/></g></g>`;
 }
 
 // Papan baru hanya dibuat kalau ukuran atau jumlah tangga dan ular berubah.
@@ -115,6 +135,14 @@ function previewBoard() {
 
 const pieces = () => game?.players || (settings.mode === 'team' ? [settings.players[0], { token: 'monkey' }] : settings.players).map(p => ({ token: p.token, cell: 1 }));
 
+function drawFinish() {
+  const [x, y] = centre(board.last);
+  const rays = [-150, -115, -65, -30, 5, 175].map((a, i) => `<path d="M0-39v-7" transform="rotate(${a + 90})" stroke="${['#ffd86b', '#8fd0f2', '#ffd86b', '#fbb6c0', '#ffd86b', '#a9e0a2'][i]}"/>`).join('');
+  return `<g transform="translate(${x} ${y - 8})" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="5">${rays}</g>
+    <path d="M0-31l9 19 21 3-15 14 4 21-19-10-19 10 4-21-15-14 21-3z" fill="#ffd45c" stroke="#a8672a" stroke-width="4"/><path d="M-5-15l5-9" stroke="#fff3c0" stroke-width="4"/>
+    <text class="finish" y="48" text-anchor="middle">${tx.finish}</text></g>`;
+}
+
 function drawBoard() {
   board = game ? { size: game.size, last: game.size ** 2, ladders: game.ladders, snakes: game.snakes } : previewBoard();
   const { size } = board;
@@ -123,13 +151,13 @@ function drawBoard() {
   for (let r = size - 1; r >= 0; r--) for (let c = 0; c < size; c++) {
     const n = r * size + 1 + (r % 2 ? size - 1 - c : c);
     tiles.push(`<div class="tile${n === board.last ? ' end' : ''}" style="background:${TINTS[(c + r * 3) % 4]}"></div>`);
-    numbers.push(`<text x="${c * 100 + 9}" y="${(size - 1 - r) * 100 + 30}"${n === board.last ? ' class="end"' : ''}>${n}</text>`);
+    if (n !== board.last) numbers.push(`<text x="${c * 100 + 10}" y="${(size - 1 - r) * 100 + 31}">${n}</text>`);
   }
   $('board').style.setProperty('--n', size);
   $('board').classList.toggle('big', size >= 10);
   $('board').innerHTML = `<div id="tiles" style="grid:repeat(${size},minmax(0,1fr))/repeat(${size},minmax(0,1fr))">${tiles.join('')}</div>
-    <svg viewBox="0 0 ${size * 100} ${size * 100}" aria-hidden="true">${board.ladders.map(drawLadder).join('')}${board.snakes.map(drawSnake).join('')}<g class="numbers">${numbers.join('')}</g></svg>
-    ${pieces().map((p, i) => `<div class="token" id="token-${i}">${art(p.token)}</div>`).join('')}`;
+    <svg viewBox="0 0 ${size * 100} ${size * 100}" aria-hidden="true">${board.ladders.map(drawLadder).join('')}${board.snakes.map(drawSnake).join('')}<g class="numbers">${numbers.join('')}</g>${drawFinish()}</svg>${CORNERS}
+    ${pieces().map((p, i) => `<div class="token" id="token-${i}">${token(p.token)}</div>`).join('')}`;
   renderProgress();
   placeTokens();
 }
@@ -141,7 +169,7 @@ function renderProgress() {
   $('progress').hidden = !game;
   $('map').style.setProperty('--rows', game ? game.players.length : 0);
   $('progress').innerHTML = (game?.players || []).map((p, i) => `<div class="run" id="run-${i}"><b>${esc(p.name)}</b>
-    <div class="track" role="progressbar" aria-label="${esc(p.name)}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill"></div><div class="runner">${art(p.token)}</div></div><span></span></div>`).join('');
+    <div class="track" role="progressbar" aria-label="${esc(p.name)}" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill"></div><div class="runner">${portrait(p.token)}</div></div><span></span></div>`).join('');
   game?.players.forEach((p, i) => showProgress(i, p.cell));
 }
 
@@ -248,7 +276,7 @@ async function endTurn() {
     if (game.winner != null) return;
     game.team.at = (game.team.at + 1) % game.team.members.length;
     game.players[0].token = actor().token; // pion tim memakai gambar yang sedang menjawab
-    $('token-0').innerHTML = art(actor().token);
+    $('token-0').innerHTML = token(actor().token);
     renderProgress();
   } else game.turn = (game.turn + 1) % game.players.length;
   if ((game.team?.members || game.players).length > 1) say(tx.sayTurn(actor().name), { queue: true });
@@ -486,7 +514,7 @@ function renderPanel({ rolling = false } = {}) {
     const p = game.players[game.winner];
     const lost = game.team && game.winner === 1;
     const title = !game.team ? tx.wins(p.name) : lost ? tx.monkeyWins : tx.teamWins;
-    $('panel').innerHTML = `${updateButton()}<div class="players win"><div class="cup">${art(lost ? 'monkey' : 'trophy')}</div><h2>${esc(title)}</h2><p>${lost ? tx.nextTime : tx.allGreat}</p></div>
+    $('panel').innerHTML = `${updateButton()}<div class="players win"><div class="cup">${lost ? portrait('monkey') : art('trophy')}</div><h2>${esc(title)}</h2><p>${lost ? tx.nextTime : tx.allGreat}</p></div>
       ${(game.prizes || []).map(prize => `<button type="button" class="prize" data-records="album" data-name="${esc(prize.name)}"><span>${art(prize.art)}</span>${esc(prizeText(prize))}</button>`).join('')}
       <button type="button" class="main" id="replay">${tx.replay}</button>${recordButtons()}<button type="button" class="add" id="new-game">${tx.change}</button>`;
     return;
@@ -496,7 +524,7 @@ function renderPanel({ rolling = false } = {}) {
   const choice = Boolean(game.bonus) && !busy;
   const sum = `${dice.join(' + ')}${dice.length > 1 ? ` = ${dice.reduce((a, b) => a + b)}` : ''}`;
   $('panel').innerHTML = `
-    <div class="turn-title"><div class="face">${art(now.token)}</div><h2>${esc(choice ? tx.again(now.name) : tx.turn(now.name))}</h2></div>
+    <div class="turn-title"><div class="face">${portrait(now.token)}</div><h2>${esc(choice ? tx.again(now.name) : tx.turn(now.name))}</h2></div>
     <button type="button" class="roll" id="roll" ${busy ? 'disabled' : ''}><span class="dice" id="dice">${diceFaces(dice, rolling)}</span>${busy ? `${tx.dice}: ${rolling ? '...' : sum}` : choice ? tx.rollAgain : tx.roll}</button>
     ${choice ? `<button type="button" class="pass" id="pass">${tx.pass}</button><p class="hint">${riskText()}</p>` : ''}
     <button type="button" class="add" id="new-game" ${busy ? 'disabled' : ''}>${tx.newGame}</button>`;
@@ -509,9 +537,9 @@ const recordButtons = () => `<div class="pair"><button type="button" class="add"
 
 function renderSetup() {
   $('panel').innerHTML = `${updateButton()}
-    <h2>${tx.who}</h2>
+    <h2 class="paws">${ICONS.paw}${tx.who}${ICONS.paw}</h2>
     <div class="players">${settings.players.map((p, i) => `<div class="player">
-      <button type="button" class="face" data-token="${i}" aria-label="${tx.changePicture(i + 1)}">${art(p.token)}</button>
+      <button type="button" class="face" data-token="${i}" aria-label="${tx.changePicture(i + 1)}">${portrait(p.token)}</button>
       <input type="text" id="player-${i}" data-player="${i}" maxlength="14" value="${esc(p.name)}" aria-label="${tx.playerName(i + 1)}" autocomplete="off">
       <label class="adult-tick"><input type="checkbox" id="adult-${i}" data-adult="${i}" ${p.adult ? 'checked' : ''}>${tx.adult}</label>
       ${settings.players.length > 1 ? `<button type="button" class="off" data-remove="${i}" aria-label="${tx.removePlayer(i + 1)}">×</button>` : ''}</div>`).join('')}
@@ -529,7 +557,7 @@ function renderSetup() {
     }).join('')}</div></fieldset>
     <fieldset><legend>${tx.level}</legend>${segment('level', levelItems(), commonLevel())}
       ${commonLevel() === null ? `<p class="hint">${tx.mixed}</p>` : ''}</fieldset>
-    <button type="button" class="main" id="start">${tx.start}</button>
+    <button type="button" class="main" id="start">${ICONS.die}<span>${tx.start}</span>${ICONS.arrow}</button>
     ${recordButtons()}`;
 }
 
@@ -731,21 +759,24 @@ $('records').addEventListener('click', e => {
 });
 
 // ---------- Tombol atas: bahasa, suara, musik ----------
-const navButton = (id, icon, label) => { $(id).innerHTML = `<span aria-hidden="true">${icon}</span>${label}`; };
+const navButton = (id, icon, label) => { $(id).innerHTML = `${icon}<span>${label}</span>`; };
 
 function showNav() {
   tx = TEXT[settings.lang];
   document.documentElement.lang = settings.lang;
   document.title = tx.title;
   $('title').textContent = tx.title;
+  $('title').dataset.text = tx.title;
+  $('home').innerHTML = ICONS.home;
+  $('mascot').innerHTML = MASCOT;
   $('home').setAttribute('aria-label', tx.home);
   $('board').setAttribute('aria-label', tx.boardLabel);
   $('panel').setAttribute('aria-label', tx.panelLabel);
   $('progress').setAttribute('aria-label', tx.progressLabel);
-  navButton('sound', settings.sound ? '🔊' : '🔇', tx.sound);
-  navButton('music', '🎵', tx.music);
-  navButton('lang', '🌐', tx.other);
-  navButton('open-settings', '⚙️', tx.settings);
+  navButton('sound', settings.sound ? ICONS.soundOn : ICONS.soundOff, tx.sound);
+  navButton('music', ICONS.music, tx.music);
+  navButton('lang', settings.lang === 'id' ? ICONS.toEn : ICONS.toId, tx.other);
+  navButton('open-settings', ICONS.settings, tx.settings);
   $('sound').setAttribute('aria-pressed', settings.sound);
   $('music').setAttribute('aria-pressed', settings.music);
   setLang(settings.lang);
@@ -763,7 +794,7 @@ $('lang').addEventListener('click', () => {
   saveSettings();
   if (game) save(GAME_KEY, game);
   showNav();
-  renderProgress();
+  drawBoard();
   renderPanel();
 });
 

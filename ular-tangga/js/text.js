@@ -1,7 +1,7 @@
 // Semua tulisan dan ucapan di luar soal, dalam Bahasa Indonesia dan Inggris.
 export const TEXT = {
   id: {
-    title: 'Ular Tangga Ceria', other: 'English', sound: 'Suara', music: 'Musik', settings: 'Atur', done: 'Selesai',
+    title: 'Ular Tangga Ceria', finish: 'FINIS!', other: 'English', sound: 'Suara', music: 'Musik', settings: 'Atur', done: 'Selesai',
     boardLabel: 'Papan ular tangga', panelLabel: 'Permainan', progressLabel: 'Kemajuan pemain',
     names: ['Adik', 'Ibu', 'Ayah', 'Kakak'], player: n => `Pemain ${n}`,
     who: 'Siapa yang main?', changePicture: n => `Ganti gambar pemain ${n}`, playerName: n => `Nama pemain ${n}`, removePlayer: n => `Hapus pemain ${n}`, addPlayer: 'Tambah pemain',
@@ -44,7 +44,7 @@ export const TEXT = {
     full: 'Penyimpanan browser penuh, jadi foto tidak bisa disimpan.', badPhoto: 'Foto itu tidak bisa dibuka. Coba foto JPG atau PNG.',
   },
   en: {
-    title: 'Happy Snakes & Ladders', other: 'Indonesia', sound: 'Sound', music: 'Music', settings: 'Settings', done: 'Done',
+    title: 'Happy Snakes & Ladders', finish: 'FINISH!', other: 'Indonesia', sound: 'Sound', music: 'Music', settings: 'Settings', done: 'Done',
     boardLabel: 'Snakes and ladders board', panelLabel: 'Game', progressLabel: 'Player progress',
     names: ['Kiddo', 'Mom', 'Dad', 'Big kid'], player: n => `Player ${n}`,
     who: "Who's playing?", changePicture: n => `Change picture for player ${n}`, playerName: n => `Name of player ${n}`, removePlayer: n => `Remove player ${n}`, addPlayer: 'Add player',

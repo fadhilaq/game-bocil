@@ -44,4 +44,4 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 
 ## Credits
 
-The font is [Baloo 2](https://github.com/EkType/Baloo2), SIL Open Font License. Pictures in Ular Tangga Ceria are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
+The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. Pictures in Ular Tangga Ceria are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
