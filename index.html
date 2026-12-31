@@ -16,6 +16,7 @@
     h1, a, button { font-family: 'Fredoka', 'Baloo 2', system-ui, sans-serif; }
     h1 { position: relative; color: #7a4519; -webkit-text-stroke: 9px #7a4519; paint-order: stroke fill; filter: drop-shadow(0 4px 0 #7a451955); margin: 0 0 20px; text-align: center; font-size: clamp(36px, 9vw, 60px); font-weight: 700; line-height: 1.1; }
     h1::after { content: attr(data-text); content: attr(data-text) / ''; position: absolute; inset: 0; -webkit-text-stroke: 0; color: transparent; background: linear-gradient(#ffe9a0 15%, #ffca54 75%); -webkit-background-clip: text; background-clip: text; }
+    li a { text-wrap: balance; text-align: center; }
     ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 280px)); justify-content: center; gap: 20px; margin: 0; padding: 0; list-style: none; }
     a { display: block; height: 100%; padding: 20px; border: 3px solid #f3dfc9; border-radius: 28px; background: #fffaf0; box-shadow: 0 7px 0 #b98d6b80; color: inherit; text-align: center; text-decoration: none; font-size: 26px; font-weight: 600; }
     a:focus-visible { outline: 5px solid #2b6cc4; outline-offset: 3px; }
@@ -28,7 +29,7 @@
   <h1 data-text="Game Bocil">Game Bocil</h1>
   <ul>
     <!-- Satu <li> untuk setiap permainan. -->
-    <li><a href="ular-tangga/"><img src="icons/icon-512.png" alt="">Ular Tangga Ceria</a></li>
+    <li><a href="ular-tangga/"><img src="icons/icon-512.png" alt="">Ular Tangga Bocil dan Dokter</a></li>
   </ul>
   <button type="button" id="install" hidden>Pasang di perangkat ini</button>
   <button type="button" id="update" hidden>Versi baru siap. Perbarui</button>
