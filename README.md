@@ -1,4 +1,4 @@
-# Game Bocil
+# Bocil Gaming
 
 Web games for my toddler. Plain HTML, CSS and JavaScript. They can be installed as one app and work offline.
 
@@ -44,7 +44,7 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 
 ## Credits
 
-The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The app icon was supplied by the repository owner. Pictures in Ular Tangga Bocil dan Dokter are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
+The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The site logo and the game icon were supplied by the repository owner. Pictures in Ular Tangga Bocil dan Dokter are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
 
 The recorded voices in `ular-tangga/voice/` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl). The Indonesian recordings are for non-commercial use only (CC BY-NC-SA 4.0), see `ular-tangga/voice/LICENSE.txt`.
 
