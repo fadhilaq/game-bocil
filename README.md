@@ -65,3 +65,17 @@ To change the questions for everyone:
 Nothing needs rebuilding: devices pick up the new file the next time they open the game online. New children's questions are read by the device voice until `tools/make-voice.py` has been run.
 
 The medical questions are for play, not clinical guidance.
+
+## Logo
+
+The files in [`brand/`](brand/) are for use outside the site and are not downloaded by the app.
+
+| File | Use |
+|---|---|
+| `logo-horizontal.png` | Wide spaces, on any background colour |
+| `logo-stacked.png` | Narrow or square spaces, on any background colour |
+| `logo-horizontal-no-outline.png` | White or very light backgrounds, such as documents |
+| `symbol.png` | The controller alone, for small spaces |
+| `logo-one-colour-dark.png`, `logo-one-colour-white.png` | Black-and-white printing, stamps, dark backgrounds |
+| `profile-square.png` | Profile picture |
+| `share-card.jpg` | Preview picture when the site link is shared |

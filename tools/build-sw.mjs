@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const SKIP = /^(\.|node_modules|test|tools|questions|README|CLAUDE|sw\.js|package)|\.(md|txt)$/;
+const SKIP = /^(\.|node_modules|test|tools|questions|brand|README|CLAUDE|sw\.js|package)|\.(md|txt)$/;
 
 function filesIn(dir = '') {
   return readdirSync(root + dir, { withFileTypes: true }).filter(f => !SKIP.test(f.name))
