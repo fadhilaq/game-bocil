@@ -51,3 +51,17 @@ The recorded voices in `ular-tangga/voice/` were generated with [Piper](https://
 ## Voice recordings
 
 Every fixed sentence in Ular Tangga Ceria has a recording. After changing or adding a sentence, run `tools/make-voice.py` again (the instructions are at the top of that file), then `node tools/build-sw.mjs`. A sentence without a recording is read by the device's own voice.
+
+## Question bank
+
+The questions of Ular Tangga Ceria are in one Excel file, [`ular-tangga/questions/bank-soal.xlsx`](ular-tangga/questions/bank-soal.xlsx), with a sheet each for children (`Anak`), adults (`Dewasa`) and medical fields (`Medis`). The first sheet explains the columns. Sums, counting, colours and similar questions are made by the game itself.
+
+To change the questions for everyone:
+
+1. Download the file, edit it in Excel or Google Sheets, and save it as `.xlsx`.
+2. Try it on your own device: **Atur → Bank soal → Coba file Excel**. Rows that cannot be used are listed.
+3. On GitHub, open `ular-tangga/questions` on the `main` branch, choose **Add file → Upload files**, and upload it with the same name.
+
+Nothing needs rebuilding: devices pick up the new file the next time they open the game online. New children's questions are read by the device voice until `tools/make-voice.py` has been run.
+
+The medical questions are for play, not clinical guidance.

@@ -92,6 +92,14 @@ legend { font-weight: 700; padding: 0 0 6px; }
 .count { display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px; align-items: center; padding: 6px 6px 6px 14px; border: 2px solid var(--line); border-radius: 14px; background: var(--row); font-weight: 700; }
 .count b { text-align: center; font-size: 22px; }
 .count button { box-shadow: 0 2px 0 #b98d6b66; padding: 0; font-size: 26px; line-height: 1; }
+#panel .player:has(.field) { flex-wrap: wrap; }
+.field { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+.field select { flex: 1; min-width: 0; height: 46px; padding: 0 10px; border: 2px solid var(--edge); border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+.note { font-weight: 700; }
+.note:empty { display: none; }
+.problems { margin: 6px 0; padding-left: 20px; color: var(--red); font-size: 15px; }
+.photo a { display: grid; place-items: center; min-height: 44px; padding: 4px 14px; border-radius: 12px; background: #f3e0cf; color: inherit; font-size: 15px; font-weight: 700; text-decoration: none; }
+#bank { display: grid; gap: 8px; }
 .hint { color: var(--soft); font-size: 15px; }
 
 .turn-title { display: flex; align-items: center; gap: 12px; }
@@ -142,6 +150,10 @@ dialog::backdrop { background: #4a2c20b3; }
 @keyframes shake { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
 .words { display: grid; grid-template-columns: 1fr 1fr; }
 .words .opt { aspect-ratio: auto; min-height: 76px; padding: 10px; font-size: clamp(20px, 5vw, 30px); line-height: 1.15; overflow-wrap: anywhere; }
+#challenge .word { font-size: clamp(18px, 4.6vw, 26px); line-height: 1.15; overflow-wrap: anywhere; }
+.adult .ask h2 { font-size: clamp(22px, 4.4vw, 32px); }
+.stim > span { display: grid; place-items: center; font-size: clamp(32px, 9vw, 60px); line-height: 1; }
+.act { display: grid; place-items: center; font-size: 120px; line-height: 1; }
 .clock { flex: none; min-width: 52px; text-align: center; font-size: 34px; line-height: 1; color: var(--ink); }
 .time { height: 14px; border-radius: 99px; background: #f3e0cf; overflow: hidden; }
 .time i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }

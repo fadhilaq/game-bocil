@@ -4,6 +4,7 @@ import { art } from './art.js';
 import { token, portrait } from './avatars.js';
 import { ICONS, MASCOT, CORNERS } from './icons.js';
 import { makeAdultChallenge } from './adult.js';
+import { emptyBank, readBank, fieldsOf } from './bank.js';
 import { TEXT } from './text.js';
 import { newRecords, profileOf, levelFor, recordAnswer, dueReview, finishGame, profileKey } from './records.js';
 import { esc, recordsHtml } from './recordsView.js';
@@ -18,6 +19,8 @@ const TINTS = ['#fff9e6', '#ffe79b', '#cbe8f6', '#fdd1d6'];
 const SETTINGS_KEY = 'ular-tangga:settings';
 const GAME_KEY = 'ular-tangga:game';
 const RECORDS_KEY = 'ular-tangga:records';
+const BANK_KEY = 'ular-tangga:bank'; // bank soal yang dicoba di perangkat ini saja
+const BANK_FILE = 'questions/bank-soal.xlsx';
 
 // ---------- Penyimpanan (hanya di browser ini) ----------
 const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -28,12 +31,14 @@ const jumpCount = (size, kind) => {
   const n = saved.jumps?.[size]?.[kind];
   return Number.isInteger(n) ? Math.min(BOARDS[size].max, Math.max(0, n)) : BOARDS[size][kind];
 };
+const oldLevels = new Set(Object.values(saved.skills || {}).map(s => s.level)); // jenis soal baru mengikuti tingkat yang sudah dipilih
 const settings = {
   lang: TEXT[saved.lang] ? saved.lang : 'id',
   sound: saved.sound ?? true,
   voice: saved.voice ?? 1, // 1 = rekaman, 0 = suara perangkat
   music: saved.music ?? true,
   seconds: saved.seconds ?? 7, // batas waktu orang dewasa
+  medSeconds: saved.medSeconds ?? 15, // soal medis lebih panjang
   tries: saved.tries ?? 2,
   mode: saved.mode === 'team' ? 'team' : 'race',
   auto: saved.auto ?? 1, // 1 = tingkat soal mengikuti kemampuan setiap anak
@@ -42,7 +47,7 @@ const settings = {
   jumps: Object.fromEntries(SIZES.map(s => [s, { ladders: jumpCount(s, 'ladders'), snakes: jumpCount(s, 'snakes') }])),
   size: SIZES.includes(saved.size) ? saved.size : 5,
   players: saved.players?.length ? saved.players : [{ name: 'Adik', token: 'cat-face' }, { name: 'Ibu', token: 'rabbit-face' }],
-  skills: Object.fromEntries(SKILLS.map(s => [s.id, { on: true, level: 0, ...saved.skills?.[s.id] }])),
+  skills: Object.fromEntries(SKILLS.map(s => [s.id, { on: true, level: oldLevels.size === 1 ? [...oldLevels][0] : 0, ...saved.skills?.[s.id] }])),
   family: DEFAULT_FAMILY.map(m => ({ ...m, ...saved.family?.find(f => f.id === m.id) })),
 };
 let tx = TEXT[settings.lang];
@@ -56,7 +61,9 @@ let board;
 let preview; // papan yang terlihat sebelum permainan dimulai
 let busy = false;
 let lastSkill = '';
-let asked = []; // soal dewasa yang baru saja keluar
+let asked = []; // soal yang baru saja keluar
+let ownBank = load(BANK_KEY);
+let bank = ownBank || emptyBank();
 
 // ---------- Papan ----------
 const centre = cell => { const [c, r] = coordOf(board.size, cell); return [c * 100 + 50, (board.size - 1 - r) * 100 + 50]; };
@@ -379,6 +386,9 @@ const SHAPE_PATHS = {
   oval: '<ellipse cx="50" cy="50" rx="46" ry="28"/>', 'belah ketupat': '<path d="M50 4 86 50 50 96 14 50z"/>', 'persegi panjang': '<path d="M4 25h92v50H4z"/>',
 };
 
+// Jawaban berupa kata perlu huruf lebih kecil daripada emoji.
+const wordy = o => Boolean(o.text) && !/^\p{Extended_Pictographic}/u.test(o.text);
+
 function face(o) {
   if (o.text) return esc(o.text);
   if (o.photo) return `<img src="${esc(o.photo)}" alt="">`;
@@ -388,18 +398,19 @@ function face(o) {
   return o.blank ? '?' : String(o.num);
 }
 
+const remember = c => { asked = [...asked.filter(p => p !== c.prompt), c.prompt].slice(-150); return c; };
+
 // Soal dewasa tidak diulang selama masih ada yang baru.
 function adultChallenge() {
   let c;
-  for (let n = 0; n < 20 && (!c || asked.includes(c.prompt)); n++) c = makeAdultChallenge(Math.min(2, game.bonus || 0), { lang: settings.lang });
-  asked = [...asked, c.prompt].slice(-25);
-  return c;
+  for (let n = 0; n < 20 && (!c || (!c.medical && asked.includes(c.prompt))); n++) c = makeAdultChallenge(Math.min(2, game.bonus || 0), { lang: settings.lang, field: actor().field, bank, asked });
+  return remember(c);
 }
 
 function childChallenge() {
   const profile = profileOf(records, actor());
   lastSkill = dueReview(profile, settings.skills) || nextSkill(settings.skills, lastSkill);
-  return makeChallenge(lastSkill, levelNow(lastSkill), { lang: settings.lang, family: settings.family });
+  return remember(makeChallenge(lastSkill, levelNow(lastSkill), { lang: settings.lang, family: settings.family, bank: bank.anak, asked: asked.slice(-12) }));
 }
 
 // again = jawaban benar memberi satu lemparan lagi.
@@ -410,6 +421,7 @@ function askChallenge(type, again) {
   const { adult } = actor();
   const c = adult ? adultChallenge() : childChallenge();
   const tries = adult ? 1 : settings.tries;
+  const seconds = c.medical ? settings.medSeconds : settings.seconds;
   const box = $('challenge');
   let left = tries;
   let placed = 0;
@@ -425,8 +437,8 @@ function askChallenge(type, again) {
     ${c.stimulus ? `<div class="stim">${c.stimulus.map(o => `<span class="${o.blank ? 'blank' : ''}">${face(o)}</span>`).join('')}</div>` : ''}
     ${c.kind === 'order' ? `<div class="slots" aria-hidden="true">${c.options.map(() => '<span></span>').join('')}</div>` : ''}
     ${c.kind === 'act'
-      ? `<div class="act">${art(c.art)}</div><p class="hint" style="text-align:center">${tx.judge}</p><div class="judge"><button type="button" data-judge="0">${tx.cannot}</button><button type="button" class="yes" data-judge="1">${tx.can}</button></div>`
-      : `<div class="opts ${adult ? 'words' : `n${c.options.length}`}">${c.options.map((o, i) => `<button type="button" class="opt" data-i="${i}" aria-label="${esc(o.label)}">${face(o)}</button>`).join('')}</div>`}
+      ? `<div class="act">${face(c.picture)}</div><p class="hint" style="text-align:center">${tx.judge}</p><div class="judge"><button type="button" data-judge="0">${tx.cannot}</button><button type="button" class="yes" data-judge="1">${tx.can}</button></div>`
+      : `<div class="opts ${adult ? 'words' : `n${c.options.length}`}">${c.options.map((o, i) => `<button type="button" class="opt ${wordy(o) ? 'word' : ''}" data-i="${i}" aria-label="${esc(o.label)}">${face(o)}</button>`).join('')}</div>`}
     <p class="result" id="result" role="status"></p>`;
   box.showModal();
   if (!adult) speak(c.prompt, { queue: true }); // orang dewasa membaca sendiri
@@ -449,11 +461,11 @@ function askChallenge(type, again) {
       resolve(success);
     }
     if (adult) {
-      const end = performance.now() + settings.seconds * 1000;
+      const end = performance.now() + seconds * 1000;
       const tick = () => {
         const rest = Math.max(0, end - performance.now()) / 1000;
         $('clock').textContent = Math.ceil(rest);
-        $('time').style.width = `${rest / settings.seconds * 100}%`;
+        $('time').style.width = `${rest / seconds * 100}%`;
         box.classList.toggle('hurry', rest <= 3);
         if (!rest) finish(false, true);
       };
@@ -534,6 +546,10 @@ let applyUpdate = null;
 const updateButton = () => (applyUpdate ? `<button type="button" class="update" id="update">${tx.update}</button>` : '');
 const recordButtons = () => `<div class="pair"><button type="button" class="add" data-records="album">${tx.album}</button><button type="button" class="add" data-records="ranks">${tx.ranks}</button></div>`;
 
+// Pilihan soal untuk pemain dewasa. Bidang medis mengikuti isi bank soal.
+const fieldName = field => tx.fields[field] || field;
+const fieldItems = now => [['', tx.fieldAny], ['*', tx.fieldAll], ...[...new Set([...fieldsOf(bank), ...(now && now !== '*' ? [now] : [])])].map(f => [f, fieldName(f)])];
+
 function renderSetup() {
   $('panel').innerHTML = `${updateButton()}
     <h2 class="paws">${ICONS.paw}${tx.who}${ICONS.paw}</h2>
@@ -541,7 +557,8 @@ function renderSetup() {
       <button type="button" class="face" data-token="${i}" aria-label="${tx.changePicture(i + 1)}">${portrait(p.token)}</button>
       <input type="text" id="player-${i}" data-player="${i}" maxlength="14" value="${esc(p.name)}" aria-label="${tx.playerName(i + 1)}" autocomplete="off">
       <label class="adult-tick"><input type="checkbox" id="adult-${i}" data-adult="${i}" ${p.adult ? 'checked' : ''}>${tx.adult}</label>
-      ${settings.players.length > 1 ? `<button type="button" class="off" data-remove="${i}" aria-label="${tx.removePlayer(i + 1)}">×</button>` : ''}</div>`).join('')}
+      ${settings.players.length > 1 ? `<button type="button" class="off" data-remove="${i}" aria-label="${tx.removePlayer(i + 1)}">×</button>` : ''}
+      ${p.adult ? `<label class="field">${tx.field}<select id="field-${i}" data-field="${i}">${fieldItems(p.field).map(([value, label]) => `<option value="${esc(value)}" ${value === (p.field || '') ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></label>` : ''}</div>`).join('')}
       ${settings.players.length < 4 ? `<button type="button" class="add" id="add-player">${tx.addPlayer}</button>` : ''}<p class="hint">${tx.adultHint(settings.seconds)}</p></div>
     <fieldset><legend>${tx.mode}</legend>${segment('mode', [['race', tx.race], ['team', tx.team]], settings.mode)}
       ${settings.mode === 'team' ? `<p class="hint">${tx.teamHint}</p>` : ''}</fieldset>
@@ -563,7 +580,7 @@ function renderSetup() {
 function startGame(who, team = settings.mode === 'team') {
   const { size, ladders, snakes } = previewBoard();
   preview = null; // permainan berikutnya mendapat papan baru
-  const people = who.map((p, i) => ({ name: p.name.trim() || tx.player(i + 1), token: p.token, adult: Boolean(p.adult) }));
+  const people = who.map((p, i) => ({ name: p.name.trim() || tx.player(i + 1), token: p.token, adult: Boolean(p.adult), field: p.field || '' }));
   const players = team ? [{ name: tx.teamName, token: people[0].token }, { name: tx.monkey, token: 'monkey' }] : people;
   game = { size, ladders, snakes, players: players.map(p => ({ ...p, cell: 1 })), team: team ? { members: people, at: 0 } : null, turn: 0, bonus: 0, dice: [], winner: null };
   save(GAME_KEY, game);
@@ -623,7 +640,8 @@ $('panel').addEventListener('click', e => {
 });
 $('panel').addEventListener('input', e => {
   const el = e.target;
-  if (el.dataset.adult) settings.players[el.dataset.adult].adult = el.checked;
+  if (el.dataset.adult) { settings.players[el.dataset.adult].adult = el.checked; renderPanel(); $(el.id).focus(); }
+  if (el.dataset.field) settings.players[el.dataset.field].field = el.value;
   if (el.dataset.player) settings.players[el.dataset.player].name = el.value;
   if (el.name === 'mode') { settings.mode = el.value; drawBoard(); renderPanel(); $(`mode-${el.value}`).focus(); }
   if (el.name === 'size') { settings.size = +el.value; drawBoard(); renderPanel(); $(`size-${el.value}`).focus(); }
@@ -633,6 +651,16 @@ $('panel').addEventListener('input', e => {
 
 // ---------- Pengaturan orang tua ----------
 const memberPicture = m => (m.photo ? `<img src="${esc(m.photo)}" alt="">` : art(m.art));
+
+let bankNote = '';
+function bankHtml() {
+  const list = bank.problems.slice(0, 12).map(p => `<li>${esc(tx.problem(p))}</li>`).join('');
+  return `<section id="bank"><h3>${tx.bank}</h3><p class="hint">${tx.bankCount(bank.anak.length, bank.dewasa.length, bank.medis.length)}</p>
+    <p class="hint">${tx.bankHint}</p><p class="note" id="bank-note" role="status">${esc(bankNote || (ownBank ? tx.bankOwn : ''))}</p>
+    ${list ? `<p>${tx.bankSkipped(bank.problems.length)}</p><ul class="problems">${list}</ul>` : ''}
+    <div class="photo"><a href="${BANK_FILE}" download="bank-soal.xlsx">${tx.bankGet}</a><label>${tx.bankTry}<input type="file" id="bank-file" accept=".xlsx" aria-label="${tx.bankTry}"></label>
+    ${ownBank ? `<button type="button" id="bank-shared">${tx.bankShared}</button>` : ''}</div></section>`;
+}
 
 function renderSettings() {
   $('settings').innerHTML = `
@@ -644,9 +672,11 @@ function renderSettings() {
     <fieldset><legend>${tx.allLevels}</legend>${segment('all', levelItems(), commonLevel())}</fieldset>
     <fieldset><legend>${tx.tries}</legend>${segment('tries', [1, 2, 3].map(n => [n, tx.times(n)]), settings.tries)}</fieldset>
     <fieldset><legend>${tx.seconds}</legend>${segment('seconds', [5, 7, 10, 15].map(n => [n, tx.sec(n)]), settings.seconds)}</fieldset>
+    <fieldset><legend>${tx.medSeconds}</legend>${segment('medSeconds', [10, 15, 20, 30].map(n => [n, tx.sec(n)]), settings.medSeconds)}</fieldset>
     <fieldset><legend>${tx.quizLegend}</legend>${segment('quiz', [[1, tx.quizOn], [0, tx.quizOff]], settings.quiz)}</fieldset>
     ${settings.quiz ? `<fieldset><legend>${tx.bonusLegend}</legend>${segment('bonus', [[0, tx.no], [1, tx.times(1)], [2, tx.times(2)], [99, tx.unlimited]], settings.bonus)}
       <p class="hint">${tx.bonusHint}</p></fieldset>` : ''}
+    ${bankHtml()}
     <section><h3>${tx.skills}</h3><p class="hint" id="skill-note">${tx.skillsHint}</p><div class="skills">${SKILLS.map(s => {
       const { on, level } = settings.skills[s.id];
       return `<div class="skill ${on ? '' : 'no'}" id="skill-${s.id}"><div class="pic">${art(s.art)}</div><div><h3>${inLang(s.name, settings.lang)}</h3><p>${inLang(s.about[level], settings.lang)}</p></div>
@@ -685,9 +715,19 @@ $('settings').addEventListener('change', async e => {
   const el = e.target;
   const d = el.dataset;
   if (el.name === 'all') setAllLevels(+el.value);
-  else if (['tries', 'seconds', 'quiz', 'bonus', 'auto', 'voice'].includes(el.name)) { settings[el.name] = +el.value; setVoice(settings.voice); }
+  else if (['tries', 'seconds', 'medSeconds', 'quiz', 'bonus', 'auto', 'voice'].includes(el.name)) { settings[el.name] = +el.value; setVoice(settings.voice); }
   else if (el.name?.startsWith('lv-')) settings.skills[el.name.slice(3)].level = +el.value;
-  else if (d.skill) {
+  else if (el.id === 'bank-file') {
+    if (!el.files[0]) return;
+    bankNote = '';
+    try {
+      const mine = readBank(await el.files[0].arrayBuffer());
+      bank = ownBank = mine;
+      if (!save(BANK_KEY, mine)) bankNote = tx.bankFull;
+    } catch { bankNote = tx.bankBad; }
+    rerenderSettings(el.id);
+    return $('bank').scrollIntoView({ block: 'start' });
+  } else if (d.skill) {
     if (!el.checked && SKILLS.filter(s => settings.skills[s.id].on).length === 1) {
       el.checked = true;
       $('skill-note').textContent = tx.skillsMin;
@@ -723,10 +763,11 @@ $('settings').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b?.id === 'close-settings') $('settings').close();
   if (b?.id === 'open-report') openRecords('report');
+  if (b?.id === 'bank-shared') { ownBank = null; bankNote = ''; localStorage.removeItem(BANK_KEY); loadBank().then(() => rerenderSettings('bank-file')); }
   if (b?.dataset.unphoto) { const m = settings.family[b.dataset.unphoto]; m.photo = ''; saveSettings(); rerenderSettings(`photo-${m.id}`); }
 });
 $('settings').addEventListener('close', () => { if (!game) renderPanel(); });
-$('open-settings').addEventListener('click', () => { renderSettings(); $('settings').showModal(); $('settings').scrollTop = 0; });
+$('open-settings').addEventListener('click', () => { bankNote = ''; renderSettings(); $('settings').showModal(); $('settings').scrollTop = 0; });
 
 // ---------- Album, peringkat, dan rapor ----------
 let shown = {};
@@ -799,6 +840,16 @@ $('lang').addEventListener('click', () => {
   renderPanel();
 });
 
+// Bank soal bersama. Sebelum terbaca, atau kalau gagal, permainan memakai soal otomatis.
+async function loadBank() {
+  if (ownBank) return;
+  try {
+    const response = await fetch(BANK_FILE, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(response.status);
+    bank = readBank(await response.arrayBuffer());
+  } catch { bank = emptyBank(); }
+}
+
 hasVoice(); // meminta browser mulai memuat daftar suara
 if (!game?.players?.length || !SIZES.includes(game.size)) game = null;
 // Permainan yang tersimpan dari versi lama belum menyimpan papannya sendiri.
@@ -806,6 +857,7 @@ else if (!game.ladders) game = { ...game, ...makeBoard(game.size), bonus: 0, dic
 showNav();
 drawBoard();
 renderPanel();
+loadBank().then(() => { if (!game && !$('panel').contains(document.activeElement)) renderPanel(); });
 watchUpdates(apply => {
   applyUpdate = apply;
   if (!game || game.winner != null) $('panel').insertAdjacentHTML('afterbegin', updateButton());

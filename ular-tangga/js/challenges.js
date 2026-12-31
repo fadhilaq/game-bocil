@@ -1,5 +1,6 @@
 // Semua tantangan. Fungsi di sini murni (tanpa DOM) supaya mudah diuji.
-// Hasil: { skill, prompt, kind: 'choice' | 'order' | 'act', options, stimulus?, art? }
+// Hasil: { skill, prompt, kind: 'choice' | 'order' | 'act', options, stimulus?, picture? }
+// Soal berupa kalimat ada di questions/bank-soal.xlsx; soal lainnya dibuat otomatis di sini.
 // choice: satu pilihan atau lebih punya ok: true. order: options punya rank 0..n-1.
 
 // Setiap teks ditulis sebagai [Indonesia, Inggris]; lang memilih salah satunya.
@@ -18,6 +19,7 @@ export const SKILLS = [
   { id: 'bentuk', art: 'star', name: ['Bentuk', 'Shapes'], about: [['Lingkaran, persegi, segitiga', 'Circle, square, triangle'], ['Ditambah bintang dan hati', 'Plus star and heart'], ['Ditambah oval, belah ketupat, persegi panjang', 'Plus oval, diamond, rectangle']] },
   { id: 'ukuran', art: 'elephant', name: ['Besar dan kecil', 'Big and small'], about: [['Pilih dari 2 ukuran', 'Choose from 2 sizes'], ['Paling besar atau paling kecil dari 3', 'Biggest or smallest of 3'], ['Urutkan 4 benda dari yang kecil', 'Order 4 things from the smallest']] },
   { id: 'pola', art: 'watermelon', name: ['Mencocokkan dan pola', 'Matching and patterns'], about: [['Cari gambar yang sama', 'Find the same picture'], ['Lanjutkan pola selang-seling', 'Continue an alternating pattern'], ['Lanjutkan pola 3 gambar', 'Continue a pattern of 3 pictures']] },
+  { id: 'umum', art: 'house', name: ['Sehari-hari', 'Everyday life'], about: [['Benda di sekitar kita, 3 pilihan', 'Things around us, 3 choices'], ['Benda di sekitar kita, 4 pilihan', 'Things around us, 4 choices'], ['Tebak dari petunjuk', 'Guess from a clue']] },
   { id: 'gerak', art: 'woman-dancing', name: ['Bergerak dan bicara', 'Move and speak'], about: [['Tepuk tangan, pegang hidung', 'Clap hands, touch your nose'], ['Lompat 3 kali, sebut nama', 'Jump 3 times, say your name'], ['Berdiri satu kaki, bernyanyi', 'Stand on one foot, sing']] },
 ];
 
@@ -34,34 +36,18 @@ const THINGS = [
   ['running-shoe', 'sepatu', 'shoe'], ['t-shirt', 'baju', 'shirt'], ['pencil', 'pensil', 'pencil'], ['airplane', 'pesawat', 'airplane'], ['bus', 'bus', 'bus'],
 ].map(([art, ...name]) => ({ art, name }));
 
-const USES = [
-  ['umbrella', 'Apa yang kita pakai saat hujan?', 'What do we use when it rains?'], ['bed', 'Di mana kita tidur?', 'Where do we sleep?'],
-  ['spoon', 'Apa yang kita pakai untuk makan sup?', 'What do we use to eat soup?'], ['toothbrush', 'Apa yang kita pakai untuk menyikat gigi?', 'What do we use to clean our teeth?'],
-  ['key', 'Apa yang kita pakai untuk membuka pintu yang terkunci?', 'What do we use to open a locked door?'], ['scissors', 'Apa yang kita pakai untuk memotong kertas?', 'What do we use to cut paper?'],
-  ['pencil', 'Apa yang kita pakai untuk menulis?', 'What do we use to write?'], ['running-shoe', 'Apa yang kita pakai di kaki?', 'What do we wear on our feet?'],
-  ['airplane', 'Apa yang bisa terbang di langit dan membawa penumpang?', 'What flies in the sky and carries people?'], ['mantelpiece-clock', 'Apa yang menunjukkan waktu?', 'What tells us the time?'],
-].map(([art, ...ask]) => ({ ...THINGS.find(t => t.art === art), ask }));
-
 const ANIMALS = [
   ['cat-face', 'kucing', 'cat'], ['dog-face', 'anjing', 'dog'], ['cow-face', 'sapi', 'cow'], ['rooster', 'ayam', 'rooster'], ['duck', 'bebek', 'duck'], ['frog', 'katak', 'frog'],
   ['lion', 'singa', 'lion'], ['tropical-fish', 'ikan', 'fish'], ['elephant', 'gajah', 'elephant'], ['giraffe', 'jerapah', 'giraffe'], ['monkey', 'monyet', 'monkey'], ['turtle', 'kura-kura', 'turtle'], ['rabbit-face', 'kelinci', 'rabbit'],
 ].map(([art, ...name]) => ({ art, name }));
 
-const SOUNDS = [
-  ['cat-face', 'kucing', 'cat', 'meong, meong', 'meow, meow'], ['dog-face', 'anjing', 'dog', 'guk, guk', 'woof, woof'], ['cow-face', 'sapi', 'cow', 'moo, moo', 'moo, moo'], ['rooster', 'ayam jago', 'rooster', 'kukuruyuk', 'cock-a-doodle-doo'],
-  ['duck', 'bebek', 'duck', 'kwek, kwek', 'quack, quack'], ['goat', 'kambing', 'goat', 'mbek, mbek', 'maa, maa'], ['lion', 'singa', 'lion', 'aum, aum', 'roar, roar'],
-].map(([art, id, en, soundId, soundEn]) => ({ art, name: [id, en], ask: [`Siapa yang bunyinya ${soundId}?`, `Who says ${soundEn}?`] }));
-
-const TRAITS = [
-  ['bird', 'burung', 'bird', 'Hewan apa yang punya sayap?', 'Which animal has wings?'], ['tropical-fish', 'ikan', 'fish', 'Hewan apa yang punya sirip?', 'Which animal has fins?'],
-  ['elephant', 'gajah', 'elephant', 'Hewan apa yang punya belalai panjang?', 'Which animal has a long trunk?'], ['giraffe', 'jerapah', 'giraffe', 'Hewan apa yang lehernya paling panjang?', 'Which animal has the longest neck?'],
-  ['turtle', 'kura-kura', 'turtle', 'Hewan apa yang punya tempurung?', 'Which animal has a shell?'], ['kangaroo', 'kanguru', 'kangaroo', 'Hewan apa yang punya kantong di perutnya?', 'Which animal has a pouch on its tummy?'],
-  ['zebra', 'zebra', 'zebra', 'Hewan apa yang belang hitam putih?', 'Which animal has black and white stripes?'], ['monkey', 'monyet', 'monkey', 'Hewan apa yang suka memanjat pohon dan makan pisang?', 'Which animal likes climbing trees and eating bananas?'],
-].map(([art, id, en, ...ask]) => ({ art, name: [id, en], ask }));
+const MORE_ANIMALS = [
+  ['goat', 'kambing', 'goat'], ['bird', 'burung', 'bird'], ['kangaroo', 'kanguru', 'kangaroo'], ['zebra', 'zebra', 'zebra'],
+].map(([art, ...name]) => ({ art, name }));
 
 // Semua stiker yang bisa dikumpulkan di album.
 export const STICKERS = [
-  ...ANIMALS, ...[SOUNDS.find(a => a.art === 'goat'), ...TRAITS.filter(a => ['bird', 'kangaroo', 'zebra'].includes(a.art))].map(({ art, name }) => ({ art, name })), ...THINGS,
+  ...ANIMALS, ...MORE_ANIMALS, ...THINGS,
   ...[['strawberry', 'stroberi', 'strawberry'], ['watermelon', 'semangka', 'watermelon'], ['cookie', 'kue kering', 'cookie'], ['teddy-bear', 'boneka beruang', 'teddy bear'], ['sunflower', 'bunga matahari', 'sunflower'],
     ['star', 'bintang', 'star'], ['trophy', 'piala', 'trophy']].map(([art, ...name]) => ({ art, name })),
 ];
@@ -76,11 +62,26 @@ export const NUMBER_WORDS = {
   en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
 };
 
-const ACTS = [
-  [['clapping-hands', 'Tepuk tangan, yuk!', 'Clap your hands!'], ['nose', 'Pegang hidungmu!', 'Touch your nose!'], ['waving-hand', 'Lambaikan tanganmu!', 'Wave your hand!'], ['ear', 'Pegang telingamu!', 'Touch your ears!'], ['eyes', 'Kedipkan matamu!', 'Blink your eyes!']],
-  [['running-shoe', 'Lompat 3 kali!', 'Jump 3 times!'], ['microphone', 'Siapa namamu? Sebutkan!', 'What is your name? Say it!'], ['raising-hands', 'Angkat kedua tanganmu tinggi-tinggi!', 'Put both hands up high!'], ['clapping-hands', 'Tepuk tangan 4 kali!', 'Clap your hands 4 times!'], ['woman-dancing', 'Berputar satu kali!', 'Turn around once!']],
-  [['foot', 'Berdiri dengan satu kaki sampai hitungan lima!', 'Stand on one foot and count to five!'], ['microphone', 'Nyanyikan satu lagu kesukaanmu!', 'Sing your favourite song!'], ['input-numbers', 'Berhitung dari 1 sampai 10!', 'Count from 1 to 10!'], ['artist-palette', 'Sebutkan 3 warna!', 'Name 3 colours!'], ['clapping-hands', 'Tepuk tangan 2 kali, lalu lompat 3 kali!', 'Clap 2 times, then jump 3 times!']],
-];
+// Gambar lain yang bisa ditulis di bank soal.
+const MORE_PICTURES = [
+  ['clapping-hands', 'tepuk tangan', 'clapping hands'], ['nose', 'hidung', 'nose'], ['waving-hand', 'lambaian tangan', 'waving hand'], ['ear', 'telinga', 'ear'], ['eyes', 'mata', 'eyes'], ['microphone', 'mikrofon', 'microphone'],
+  ['raising-hands', 'angkat tangan', 'raised hands'], ['woman-dancing', 'menari', 'dancing'], ['foot', 'kaki', 'foot'], ['artist-palette', 'palet warna', 'paint palette'], ['input-numbers', 'angka', 'numbers'],
+].map(([art, ...name]) => ({ art, name }));
+
+// Jawaban di bank soal: nama gambar, warna, bentuk, atau angka. Yang lain (kata atau emoji) tampil apa adanya.
+export function pictureOf(text, lang) {
+  const word = text.trim().toLowerCase();
+  const named = list => list.find(item => item.name.includes(word));
+  const label = item => inLang(item.name, lang);
+  const picture = named([...STICKERS, ...MORE_PICTURES]);
+  if (picture) return { art: picture.art, label: label(picture) };
+  const color = named(COLORS);
+  if (color) return { color: color.hex, label: label(color) };
+  const shape = named(SHAPES);
+  if (shape) return { shape: shape.id, label: label(shape) };
+  if (/^\d+$/.test(word) && +word <= 20) return { num: +word, label: NUMBER_WORDS[lang][+word] || String(+word) };
+  return { text: text.trim(), label: text.trim() };
+}
 
 export const ROLES = {
   ayah: ['Ayah', 'Dad'], ibu: ['Ibu', 'Mom'], kakak: ['Kakak', 'Big sibling'], adik: ['Adik', 'Little sibling'],
@@ -128,7 +129,7 @@ const picture = lang => item => ({ art: item.art, label: inLang(item.name, lang)
 const find = (name, lang) => (lang === 'en' ? `${name === 'scissors' ? 'Where are' : 'Where is'} the ${name}?` : `Mana ${name}?`);
 const findPicture = (pool, count, rng, lang) => {
   const { answer, options } = choose(pool, count, rng, picture(lang));
-  return { prompt: answer.ask ? inLang(answer.ask, lang) : find(inLang(answer.name, lang), lang), kind: 'choice', options };
+  return { prompt: find(inLang(answer.name, lang), lang), kind: 'choice', options };
 };
 
 const MAKERS = {
@@ -152,8 +153,8 @@ const MAKERS = {
     const { answer, options } = choose(COLORS.slice(0, [4, 8, 11][level]), [3, 4, 6][level], rng, c => ({ color: c.hex, label: inLang([`balon ${c.name[0]}`, `${c.name[1]} balloon`], lang) }));
     return { prompt: inLang([`Mana balon warna ${answer.name[0]}?`, `Which balloon is ${answer.name[1]}?`], lang), kind: 'choice', options };
   },
-  benda: (level, rng, lang) => findPicture(level === 2 ? USES : THINGS, level ? 4 : 3, rng, lang),
-  hewan: (level, rng, lang) => findPicture([ANIMALS, SOUNDS, TRAITS][level], level ? 4 : 3, rng, lang),
+  benda: (level, rng, lang) => findPicture(THINGS, level ? 4 : 3, rng, lang),
+  hewan: (level, rng, lang) => findPicture(ANIMALS, level ? 4 : 3, rng, lang),
   keluarga(level, rng, lang, family) {
     const role = m => inLang(ROLES[m.id], lang);
     const members = family.filter(m => m.on);
@@ -197,13 +198,40 @@ const MAKERS = {
     const next = things[shown.length % unit];
     return { prompt: inLang(['Setelah ini gambar apa?', 'Which picture comes next?'], lang), kind: 'choice', stimulus: [...shown.map(view), { blank: true }], options: shuffle(things, rng).map(t => ({ ...view(t), ok: t === next })) };
   },
-  gerak(level, rng, lang) {
-    const [art, ...prompt] = pick(ACTS[level], rng);
-    return { prompt: inLang(prompt, lang), art, kind: 'act', options: [] };
-  },
 };
 
-export const makeChallenge = (skill, level, { rng = Math.random, lang = 'id', family = DEFAULT_FAMILY } = {}) => ({ skill, ...MAKERS[skill](level, rng, lang, family) });
+// ---------- Soal dari bank soal ----------
+// Jenis dan tingkat ini seluruhnya dari bank soal. Yang lain dibuat otomatis, dengan soal bank ikut dicampurkan.
+const BANK_ONLY = { hewan: [1, 2], benda: [2], gerak: [0, 1, 2], umum: [0, 1, 2] };
+const MIX = 0.35;
+
+function fromBank(row, rows, rng, lang) {
+  const prompt = inLang(row.ask, lang);
+  const view = picture(lang);
+  const shown = row.picture && pictureOf(row.picture, lang);
+  if (row.skill === 'gerak') return { prompt, picture: shown || pictureOf('tepuk tangan', lang), kind: 'act', options: [] };
+  const right = pictureOf(row.right, lang);
+  // Tanpa jawaban salah, pilihannya diambil dari jawaban soal lain yang sejenis.
+  const others = row.wrong.length ? row.wrong : shuffle(rows.filter(r => r !== row && r.right).map(r => r.right), rng);
+  const wrong = [];
+  for (const o of others.map(text => pictureOf(text, lang))) if (wrong.length < (row.level ? 3 : 2) + (row.wrong.length ? 1 : 0) && ![right, ...wrong].some(x => x.label === o.label)) wrong.push(o);
+  while (!wrong.length) { const o = view(pick(THINGS, rng)); if (o.label !== right.label) wrong.push(o); }
+  return { prompt, kind: 'choice', stimulus: shown ? [shown] : undefined, options: shuffle([{ ...right, ok: true }, ...wrong.map(o => ({ ...o, ok: false }))], rng) };
+}
+
+// asked = soal yang baru saja keluar, supaya tidak langsung berulang.
+export function makeChallenge(skill, level, { rng = Math.random, lang = 'id', family = DEFAULT_FAMILY, bank = [], asked = [] } = {}) {
+  const only = BANK_ONLY[skill]?.includes(level);
+  const mine = bank.filter(r => r.skill === skill);
+  const same = mine.filter(r => r.level === level);
+  const rows = same.length || MAKERS[skill] ? same : mine;
+  if (rows.length && (only || rng() < MIX)) {
+    const fresh = rows.filter(r => !asked.includes(inLang(r.ask, lang)));
+    return { skill, ...fromBank(pick(fresh.length ? fresh : rows, rng), rows, rng, lang) };
+  }
+  // Bank soal tidak terbaca (misalnya belum terunduh): pakai soal nama benda.
+  return { skill, ...(MAKERS[skill] || MAKERS.benda)(level, rng, lang, family) };
+}
 
 // Pilih keahlian yang aktif, sebisa mungkin berbeda dari tantangan sebelumnya.
 export function nextSkill(skills, lastId, rng = Math.random) {

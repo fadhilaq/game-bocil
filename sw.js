@@ -1,14 +1,34 @@
 // Menyimpan semua berkas permainan di perangkat supaya bisa dibuka tanpa internet.
 // Baris FILES dibuat oleh `node tools/build-sw.mjs`; jalankan lagi setiap kali ada berkas yang berubah.
-const FILES = {"fonts/baloo2-latin.woff2":"sha256-JvtGENS8l20lhMoV5mwRRl28HyZ6ENymaPyzCA3+WcE=","fonts/fonts.css":"sha256-psZDINGhy7WV39ean7pZWvTaJ3R9JRnJ2cUIbH8+YcI=","fonts/fredoka-latin.woff2":"sha256-mdbHjgQ3ENT4PtkHFneXmLewTraQ9z4K0OjzLR8OmMI=","icons/apple-touch-icon.png":"sha256-1vqQI2ktuSO4ng40TaZv6FhZE1HZfFYsKo/kHlAPyvY=","icons/icon-192.png":"sha256-N7exYAXz0u6+zMzTZHJYNJUSjRDv//dE9dozs9/F8hk=","icons/icon-512.png":"sha256-y3WbAomCdm54JV4ocRb+infQVb4RYmVSvw0J/8rMKhw=","icons/icon-maskable-512.png":"sha256-r6haUTsVyMMD2TO2RTtGtYxxnSatfWEwwpPhvkwD+5M=","img/flowers-left.svg":"sha256-1sPndSB3eJ1vU2WtngXgi+PjNfOE7suxoox1DtCmT2s=","img/flowers-right.svg":"sha256-cdSRKTnZLguBaqccu0EcC4pzthPAfn9JR5hFS681UkI=","img/scene.svg":"sha256-phwEVumztmLl+gBmpXTcbAHUdyl2bP/+83w0qiNWvvA=","index.html":"sha256-avGBDZyUJIt4nHtcYTQlsJ6cHz2+AjFCI0+LjvGlLwk=","manifest.webmanifest":"sha256-n6Uu81JPwzZ6vPOPs0NrErDFBmJcZCN+AACzMmTR658=","pwa.js":"sha256-ven96M7q6RdjscpSb3Qk9/cNIgOmgnhxbnBihOIvMQI=","ular-tangga/index.html":"sha256-1E/Eezx2GflZqm3oL5k3pCL8uujvjuluonvaUy/pkHE=","ular-tangga/js/adult.js":"sha256-hQN15YrEKO26V6izPA/5in0kGAvvjz2wSjCa4I0xlJg=","ular-tangga/js/app.js":"sha256-CDQrVpDxK54+WepVfJE/dMa9Rc4vHagz78xPQguD2RM=","ular-tangga/js/art.js":"sha256-sEI94/b4plYey4uLy/KWHgL3Z0HT+oB90PIkt2iRjRQ=","ular-tangga/js/avatars.js":"sha256-SBTEdCrtYJ9gCld3ctEe/unRjlvK5eEomqsmu/ZThiI=","ular-tangga/js/board.js":"sha256-C0A3nby8QPad8IjPKiOz0wDE0NLYP7/ebTh05smyDmU=","ular-tangga/js/challenges.js":"sha256-DW0E0nDA4HuDo4DI6s6ThKD7GPuPtRbZufev5JnJA0s=","ular-tangga/js/icons.js":"sha256-oh9dzM7eDmPyXptrH17dORFpEtqsS7QaQRpEj7sqay8=","ular-tangga/js/records.js":"sha256-aZY09Hkc2Hw2fXzPJSPxBo7bAO4YnGPGmwns3q9sjDI=","ular-tangga/js/recordsView.js":"sha256-zF+Rpv4j6qXrUvcIQB7Idnt1tGGlH2yKZjJklDDP2cA=","ular-tangga/js/sound.js":"sha256-SCpGrEHbHfsrb629VUzGVs+T9nqz4tgx9SPj3XXWQCg=","ular-tangga/js/text.js":"sha256-/a2LkiHJAP7wUWPBHKJ0TJHPAT8gnV0f830gmi7PjEs=","ular-tangga/style.css":"sha256-ImB65j+P8E+zhN/MBxxdJItcGdKZ/5GJMAeeodcfXB0=","ular-tangga/voice/en.bin":"sha256-MSBOON1nqiGDbsTNdsp4my7gjnr11ll7X1UEWgHJomE=","ular-tangga/voice/en.json":"sha256-+4zZPpMlq8k6+ONL5VNlr1U4Mt1BXxavSTlRK1Ho0Vc=","ular-tangga/voice/id.bin":"sha256-MiZ8vJkfxM7lEHa69BxOXk6Pzp9o4TqqXTV8tHcpgqY=","ular-tangga/voice/id.json":"sha256-20KNUUSo9cLhIIJ1yWxdF0CBXOCzx2/isd45ePP0pmI="};
+const FILES = {"fonts/baloo2-latin.woff2":"sha256-JvtGENS8l20lhMoV5mwRRl28HyZ6ENymaPyzCA3+WcE=","fonts/fonts.css":"sha256-psZDINGhy7WV39ean7pZWvTaJ3R9JRnJ2cUIbH8+YcI=","fonts/fredoka-latin.woff2":"sha256-mdbHjgQ3ENT4PtkHFneXmLewTraQ9z4K0OjzLR8OmMI=","icons/apple-touch-icon.png":"sha256-1vqQI2ktuSO4ng40TaZv6FhZE1HZfFYsKo/kHlAPyvY=","icons/icon-192.png":"sha256-N7exYAXz0u6+zMzTZHJYNJUSjRDv//dE9dozs9/F8hk=","icons/icon-512.png":"sha256-y3WbAomCdm54JV4ocRb+infQVb4RYmVSvw0J/8rMKhw=","icons/icon-maskable-512.png":"sha256-r6haUTsVyMMD2TO2RTtGtYxxnSatfWEwwpPhvkwD+5M=","img/flowers-left.svg":"sha256-1sPndSB3eJ1vU2WtngXgi+PjNfOE7suxoox1DtCmT2s=","img/flowers-right.svg":"sha256-cdSRKTnZLguBaqccu0EcC4pzthPAfn9JR5hFS681UkI=","img/scene.svg":"sha256-phwEVumztmLl+gBmpXTcbAHUdyl2bP/+83w0qiNWvvA=","index.html":"sha256-avGBDZyUJIt4nHtcYTQlsJ6cHz2+AjFCI0+LjvGlLwk=","manifest.webmanifest":"sha256-n6Uu81JPwzZ6vPOPs0NrErDFBmJcZCN+AACzMmTR658=","pwa.js":"sha256-ven96M7q6RdjscpSb3Qk9/cNIgOmgnhxbnBihOIvMQI=","ular-tangga/index.html":"sha256-1E/Eezx2GflZqm3oL5k3pCL8uujvjuluonvaUy/pkHE=","ular-tangga/js/adult.js":"sha256-cEVB05Pb/liH11A2ah6lBSlYexSsCHIdy1pKfA7Q3RU=","ular-tangga/js/app.js":"sha256-gD0guxrf0pB09ROkKYGpOYUg5XuupsGu+cRzQuRICr8=","ular-tangga/js/art.js":"sha256-sEI94/b4plYey4uLy/KWHgL3Z0HT+oB90PIkt2iRjRQ=","ular-tangga/js/avatars.js":"sha256-SBTEdCrtYJ9gCld3ctEe/unRjlvK5eEomqsmu/ZThiI=","ular-tangga/js/bank.js":"sha256-YLKz18YhWRblZftAmfUAH23BYfSbuj4Fp4xrCpC6dPE=","ular-tangga/js/board.js":"sha256-C0A3nby8QPad8IjPKiOz0wDE0NLYP7/ebTh05smyDmU=","ular-tangga/js/challenges.js":"sha256-NbtKX76NozCmpbZBxrA/HS2giIa9BzpNhyD5RFQsTTU=","ular-tangga/js/icons.js":"sha256-oh9dzM7eDmPyXptrH17dORFpEtqsS7QaQRpEj7sqay8=","ular-tangga/js/records.js":"sha256-aZY09Hkc2Hw2fXzPJSPxBo7bAO4YnGPGmwns3q9sjDI=","ular-tangga/js/recordsView.js":"sha256-zF+Rpv4j6qXrUvcIQB7Idnt1tGGlH2yKZjJklDDP2cA=","ular-tangga/js/sound.js":"sha256-SCpGrEHbHfsrb629VUzGVs+T9nqz4tgx9SPj3XXWQCg=","ular-tangga/js/text.js":"sha256-KndBCweeQ//Ht9RNqgbMJ5ejG9ioJm5fOYWKQ1vFZco=","ular-tangga/js/xlsx.js":"sha256-9h7ETrsTnkmQTrJeirhCh7WYmyFmct3tT6sH3B5qw7s=","ular-tangga/style.css":"sha256-G3P0y2pxtvd6v+YAVT6o1Ooei5qRamUYAWgqH9fqNvs=","ular-tangga/voice/en.bin":"sha256-nnGmlchP89YulLkYVcFLA0qQHKQ5Bi+gwLilFf0Sq9s=","ular-tangga/voice/en.json":"sha256-YBr2+AtkywS46IfT+5TSN9A7nLoRHmCp/CeMZsX2Q2Q=","ular-tangga/voice/id.bin":"sha256-yCXUkslBoJDSEIthEvK+4cTOkKETliQI2pZ6NGoR7ig=","ular-tangga/voice/id.json":"sha256-cL67nXYuDQYuhsOuXXENQ2Mb5fQaAK5XuYOoav+YhNw="};
 const PREFIX = 'game-bocil-';
 const CACHE = PREFIX + Object.values(FILES).map(h => h.slice(7, 13)).join('').replace(/\W/g, '_');
+// Bank soal selalu diambil yang terbaru dari internet, jadi file Excel bisa diganti tanpa menyusun ulang daftar di atas.
+// Salinan terakhirnya disimpan untuk dipakai tanpa internet.
+const BANK = 'ular-tangga/questions/bank-soal.xlsx';
+const BANK_CACHE = 'soal-bocil';
 const urlOf = path => new URL(path, self.registration.scope).href;
+
+async function freshBank() {
+  const response = await fetch(urlOf(BANK), { cache: 'no-cache' });
+  if (!response.ok) throw new Error(response.status);
+  await (await caches.open(BANK_CACHE)).put(urlOf(BANK), response.clone());
+  return response;
+}
+
+async function latestBank() {
+  const fresh = freshBank();
+  const saved = await (await caches.open(BANK_CACHE)).match(urlOf(BANK));
+  if (!saved) return fresh;
+  fresh.catch(() => {});
+  return Promise.race([fresh.catch(() => saved), new Promise(done => setTimeout(done, 4000, saved))]);
+}
 
 // integrity memastikan setiap berkas benar-benar versi ini. Satu berkas saja yang gagal atau
 // masih versi lama membatalkan pemasangan: versi sebelumnya tetap dipakai dan dicoba lagi nanti.
 // Berkas yang tidak berubah disalin dari versi sebelumnya, jadi rekaman suara tidak diunduh ulang.
 async function install() {
+  await freshBank().catch(() => {}); // tidak boleh membatalkan pemasangan
   const cache = await caches.open(CACHE);
   const older = await Promise.all((await caches.keys()).filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.open(k)));
   await Promise.all(Object.entries(FILES).map(async ([path, integrity]) => {
@@ -34,5 +54,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
   const path = url.origin + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '');
+  if (path === urlOf(BANK)) return event.respondWith(latestBank());
   event.respondWith(caches.open(CACHE).then(cache => cache.match(path)).then(hit => hit || fetch(event.request)));
 });
