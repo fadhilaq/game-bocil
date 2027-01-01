@@ -1,6 +1,6 @@
 // Catatan pemain: jawaban, tingkat otomatis, soal ulangan, stiker, dan hasil permainan.
 // Fungsi di sini murni (tanpa DOM dan tanpa penyimpanan) supaya mudah diuji.
-import { SKILLS, STICKERS, pick } from './challenges.js';
+import { SKILLS, STICKERS, pick } from '../../shared/js/challenges.js';
 import { TEXT } from './text.js';
 
 export const newRecords = () => ({ players: {}, history: [] });

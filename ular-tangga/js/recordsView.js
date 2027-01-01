@@ -1,10 +1,9 @@
 // Isi jendela album stiker, peringkat, dan rapor (HTML saja).
-import { art } from './art.js';
-import { portrait } from './avatars.js';
-import { LEVELS, SKILLS, STICKERS, inLang } from './challenges.js';
+import { art } from '../../shared/js/art.js';
+import { portrait } from '../../shared/js/avatars.js';
+import { esc } from '../../shared/js/ui.js';
+import { LEVELS, SKILLS, STICKERS, inLang } from '../../shared/js/challenges.js';
 import { ranking, reportOf, profileKey } from './records.js';
-
-export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // Nama bawaan ditampilkan dalam bahasa yang sedang dipakai.
 const shown = (name, tx) => { const key = profileKey(name); return key[0] === '#' && tx.names[key.slice(1)] || name; };

@@ -1,6 +1,6 @@
 // Bank soal: mengubah isi questions/bank-soal.xlsx menjadi soal, dan mencatat baris yang tidak bisa dipakai.
 // Murni (tanpa DOM) supaya mudah diuji.
-import { LEVELS, SKILLS, pictureOf } from './challenges.js';
+import { LEVELS, SKILLS, pictureOf } from '../../shared/js/challenges.js';
 import { readXlsx } from './xlsx.js';
 
 export const emptyBank = () => ({ anak: [], dewasa: [], medis: [], problems: [] });

@@ -22,26 +22,34 @@ const voice = () => (synth?.getVoices() || []).find(v => (lang === 'en' ? /^en\b
 export const hasVoice = () => (synth && !synth.getVoices().length ? null : Boolean(voice()));
 
 // ---------- Rekaman ----------
+// Ada satu folder rekaman bersama, dan setiap permainan boleh menambah foldernya sendiri lewat addVoices.
 // Satu paket untuk setiap bahasa: id.bin berisi semua potongan MP3, id.json berisi { kalimat: [mulai, panjang] }.
-const packs = {};
+const folders = [new URL('../../ular-tangga/voice/', import.meta.url).href];
+export const addVoices = url => { folders.push(url); loadPack(lang); };
+const packs = {}; // { 'folder + bahasa': { key, index, bytes } }
 const decoded = new Map();
 let recorded = true;
 export const setVoice = value => { recorded = Boolean(value); loadPack(lang); };
 
-async function loadPack(id) {
-  if (!recorded || packs[id]) return;
-  packs[id] = { index: {} };
+const loadPack = id => { if (recorded) folders.forEach(folder => loadFolder(folder + id)); };
+
+async function loadFolder(key) {
+  if (packs[key]) return;
+  packs[key] = { key, index: {} };
   try {
-    const get = async (name, type) => { const r = await fetch(new URL(`../voice/${id}.${name}`, import.meta.url)); if (!r.ok) throw new Error(r.status); return r[type](); };
+    const get = async (name, type) => { const r = await fetch(`${key}.${name}`); if (!r.ok) throw new Error(r.status); return r[type](); };
     const [index, bytes] = await Promise.all([get('json', 'json'), get('bin', 'arrayBuffer')]);
-    packs[id] = { index, bytes };
-  } catch { delete packs[id]; }
+    packs[key] = { key, index, bytes };
+  } catch { delete packs[key]; }
 }
 
-const clipOf = text => (recorded && packs[lang]?.index[text] ? { pack: packs[lang], at: packs[lang].index[text] } : null);
+function clipOf(text) {
+  const pack = recorded && folders.map(folder => packs[folder + lang]).find(p => p?.index[text]);
+  return pack ? { pack, at: pack.index[text] } : null;
+}
 
 async function decode({ pack, at: [start, length] }) {
-  const key = `${lang}${start}`;
+  const key = `${pack.key}${start}`;
   if (!decoded.has(key)) {
     if (decoded.size > 60) decoded.delete(decoded.keys().next().value);
     decoded.set(key, await openAudio().decodeAudioData(pack.bytes.slice(start, start + length)));
@@ -123,7 +131,7 @@ export function speakAndWait(text, limit) {
   return Promise.race([spoken, new Promise(done => setTimeout(done, limit))]);
 }
 
-function tone(freq, at = 0, length = 0.15, to = freq) {
+export function tone(freq, at = 0, length = 0.15, to = freq) {
   if (!on) return;
   try {
     openAudio();

@@ -7,7 +7,7 @@ const get=u=>new Promise(r=>execFile('curl',['-s',u],{encoding:'buffer',maxBuffe
 for(let i=0;i<12;i++){const bad=(await Promise.all(Object.entries(F).map(async([p,h])=>'sha256-'+createHash('sha256').update(await get(`https://fadhilaq.github.io/game-bocil/${p}?c=${Date.now()}`)).digest('base64')===h?null:p))).filter(Boolean);
 console.log(bad.length?'waiting: '+bad.length:'ALL '+Object.keys(F).length+' LIVE');if(!bad.length)break;if(i===11){console.log(bad.join('\n'));process.exit(1)}await new Promise(r=>setTimeout(r,10000))}
 const {chromium}=createRequire(import.meta.url)('playwright');(async()=>{const b=await chromium.launch();
-await Promise.all([['game first',['ular-tangga/','','ular-tangga/','']],['hub first',['','ular-tangga/','']]].map(async([n,seq])=>{const c=await b.newContext();const p=await c.newPage();const U='https://fadhilaq.github.io/game-bocil/';const out=[];
+await Promise.all([['game first',['ular-tangga/','','puppy-fight/','ular-tangga/','']],['hub first',['','ular-tangga/','puppy-fight/','']]].map(async([n,seq])=>{const c=await b.newContext();const p=await c.newPage();const U='https://fadhilaq.github.io/game-bocil/';const out=[];
 c.on('serviceworker',w=>w.on('console',m=>out.push('SW '+m.text())));
 const t=Date.now();await p.goto(U+seq[0],{timeout:20000});let st;for(let i=0;i<60;i++){st=await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();const k=await caches.keys();return {inst:r?.installing?.state,act:r?.active?.state,n:k.length?(await(await caches.open(k[0])).keys()).length:0}});if(st.act==='activated')break;await p.waitForTimeout(500)}
 out.push(JSON.stringify(st)+' after '+((Date.now()-t)/1000).toFixed(1)+'s');

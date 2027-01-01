@@ -1,15 +1,17 @@
 import { BOARDS, SIZES, makeBoard, coordOf, jumpAt, cellAfterRoll, cellAfterChallenge } from './board.js';
-import { LEVELS, SKILLS, ROLES, STICKERS, NUMBER_WORDS, inLang, DEFAULT_FAMILY, makeChallenge, nextSkill } from './challenges.js';
-import { art } from './art.js';
-import { token, portrait } from './avatars.js';
-import { ICONS, MASCOT, CORNERS } from './icons.js';
+import { LEVELS, SKILLS, ROLES, STICKERS, NUMBER_WORDS, inLang, DEFAULT_FAMILY, makeChallenge, nextSkill } from '../../shared/js/challenges.js';
+import { art } from '../../shared/js/art.js';
+import { token, portrait } from '../../shared/js/avatars.js';
+import { ICONS, MASCOT, CORNERS } from '../../shared/js/icons.js';
 import { makeAdultChallenge } from './adult.js';
 import { emptyBank, readBank, fieldsOf } from './bank.js';
 import { TEXT } from './text.js';
 import { newRecords, profileOf, levelFor, recordAnswer, dueReview, finishGame, profileKey } from './records.js';
-import { esc, recordsHtml } from './recordsView.js';
+import { esc, segment, navButton, confetti } from '../../shared/js/ui.js';
+import { askQuiz } from '../../shared/js/quiz.js';
+import { recordsHtml } from './recordsView.js';
 import { watchUpdates, keepData } from '../../pwa.js';
-import { speak, speakAndWait, setSound, setMusic, setLang, setVoice, sfx, hasVoice } from './sound.js';
+import { speak, speakAndWait, setSound, setMusic, setLang, setVoice, sfx, hasVoice } from '../../shared/js/sound.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -380,24 +382,6 @@ async function runJump(i, player, jump, bonus) {
 }
 
 // ---------- Tantangan ----------
-const SHAPE_PATHS = {
-  lingkaran: '<circle cx="50" cy="50" r="42"/>', persegi: '<path d="M12 12h76v76H12z"/>', segitiga: '<path d="M50 10 94 88H6z"/>',
-  bintang: '<path d="m50 5 13 30 33 3-25 22 8 33-29-17-29 17 8-33L4 38l33-3z"/>', hati: '<path d="M50 90C-20 45 15-5 50 25 85-5 120 45 50 90z"/>',
-  oval: '<ellipse cx="50" cy="50" rx="46" ry="28"/>', 'belah ketupat': '<path d="M50 4 86 50 50 96 14 50z"/>', 'persegi panjang': '<path d="M4 25h92v50H4z"/>',
-};
-
-// Jawaban berupa kata perlu huruf lebih kecil daripada emoji.
-const wordy = o => Boolean(o.text) && !/^\p{Extended_Pictographic}/u.test(o.text);
-
-function face(o) {
-  if (o.text) return esc(o.text);
-  if (o.photo) return `<img src="${esc(o.photo)}" alt="">`;
-  if (o.art) return o.size ? `<span style="width:${o.size}%;height:${o.size}%">${art(o.art)}</span>` : art(o.art);
-  if (o.color) return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 78q-9 9 0 20" fill="none" stroke="#2a1745" stroke-width="3"/><path d="M50 3C25 3 15 21 15 37c0 20 20 37 35 37s35-17 35-37C85 21 75 3 50 3zM43 80l7-9 7 9z" fill="${o.color}" stroke="#2a1745" stroke-width="3" stroke-linejoin="round"/><path d="M29 34q1-13 12-18" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="6" stroke-linecap="round"/></svg>`;
-  if (o.shape) return `<svg viewBox="0 0 100 100" fill="#d62a24" aria-hidden="true">${SHAPE_PATHS[o.shape]}</svg>`;
-  return o.blank ? '?' : String(o.num);
-}
-
 const remember = c => { asked = [...asked.filter(p => p !== c.prompt), c.prompt].slice(-150); return c; };
 
 // Soal dewasa tidak diulang selama masih ada yang baru.
@@ -420,100 +404,26 @@ function askChallenge(type, again) {
   const why = type !== 'quiz' ? `${talk.why}${more}.` : game.bonus ? `${tx.whyBonus}${more}.` : again ? talk.why : tx.whyLast;
   const { adult } = actor();
   const c = adult ? adultChallenge() : childChallenge();
-  const tries = adult ? 1 : settings.tries;
-  const seconds = c.medical ? settings.medSeconds : settings.seconds;
-  const box = $('challenge');
-  let left = tries;
-  let placed = 0;
-  let timer;
-  const stars = () => Array.from({ length: tries }, (_, i) => `<span class="${i < left ? '' : 'gone'}">${art('star')}</span>`).join('');
-
-  box.className = adult ? `${type} adult` : type;
-  box.innerHTML = `
-    <div class="why"><span>${why}</span>
-      ${adult ? '<b class="clock" id="clock" aria-hidden="true"></b>' : c.kind === 'act' ? '' : `<span class="stars" id="stars" role="img" aria-label="${tx.chances}">${stars()}</span>`}</div>
-    ${adult ? `<div class="time" role="img" aria-label="${tx.timeLeft}"><i id="time"></i></div>` : ''}
-    <div class="ask"><h2 id="ch-prompt">${esc(c.prompt)}</h2>${adult ? '' : `<button type="button" id="again">${tx.hear}</button>`}</div>
-    ${c.stimulus ? `<div class="stim">${c.stimulus.map(o => `<span class="${o.blank ? 'blank' : ''}">${face(o)}</span>`).join('')}</div>` : ''}
-    ${c.kind === 'order' ? `<div class="slots" aria-hidden="true">${c.options.map(() => '<span></span>').join('')}</div>` : ''}
-    ${c.kind === 'act'
-      ? `<div class="act">${face(c.picture)}</div><p class="hint" style="text-align:center">${tx.judge}</p><div class="judge"><button type="button" data-judge="0">${tx.cannot}</button><button type="button" class="yes" data-judge="1">${tx.can}</button></div>`
-      : `<div class="opts ${adult ? 'words' : `n${c.options.length}`}">${c.options.map((o, i) => `<button type="button" class="opt ${wordy(o) ? 'word' : ''}" data-i="${i}" aria-label="${esc(o.label)}">${face(o)}</button>`).join('')}</div>`}
-    <p class="result" id="result" role="status"></p>`;
-  box.showModal();
-  if (!adult) speak(c.prompt, { queue: true }); // orang dewasa membaca sendiri
-
-  return new Promise(resolve => {
-    const buttons = [...box.querySelectorAll('.opt, [data-judge]')];
-    async function finish(success, late) {
-      clearInterval(timer);
+  return askQuiz($('challenge'), c, {
+    tx, type, why, tries: adult ? 1 : settings.tries, seconds: adult ? (c.medical ? settings.medSeconds : settings.seconds) : 0,
+    answered(success, { first, late }) {
       if (!adult) {
-        recordAnswer(profileOf(records, actor()), c.skill, settings.skills[c.skill].level, !success ? 'wrong' : left === tries ? 'first' : 'later', { extra: Boolean(game.bonus) });
+        recordAnswer(profileOf(records, actor()), c.skill, settings.skills[c.skill].level, !success ? 'wrong' : first ? 'first' : 'later', { extra: Boolean(game.bonus) });
         saveRecords();
       }
-      buttons.forEach(b => { b.disabled = true; });
-      if (!success) buttons.forEach(b => { if (b.dataset.i && c.options[b.dataset.i].ok) b.classList.add('right'); });
-      const text = success ? [talk.yes, ...(again ? [tx.yesAgain] : [])] : [...(late ? [tx.timeUp] : []), game.bonus ? tx.noBonus : talk.no];
-      $('result').textContent = text.join(' ');
-      success ? sfx.good() : sfx.bad();
-      await Promise.race([Promise.all([speak(text), wait(success && !again ? 2200 : 3000)]), wait(6000)]);
-      box.close();
-      resolve(success);
-    }
-    if (adult) {
-      const end = performance.now() + seconds * 1000;
-      const tick = () => {
-        const rest = Math.max(0, end - performance.now()) / 1000;
-        $('clock').textContent = Math.ceil(rest);
-        $('time').style.width = `${rest / seconds * 100}%`;
-        box.classList.toggle('hurry', rest <= 3);
-        if (!rest) finish(false, true);
+      return {
+        say: success ? [talk.yes, ...(again ? [tx.yesAgain] : [])] : [...(late ? [tx.timeUp] : []), game.bonus ? tx.noBonus : talk.no],
+        hold: success && !again ? 2200 : 3000,
       };
-      timer = setInterval(tick, 100);
-      tick();
-    }
-    box.onclick = e => {
-      const button = e.target.closest('button');
-      if (!button || button.disabled) return;
-      if (button.id === 'again') return speak(c.prompt);
-      if (button.dataset.judge) return finish(button.dataset.judge === '1');
-      const option = c.options[button.dataset.i];
-      if (c.kind === 'order' ? option.rank === placed : option.ok) {
-        if (c.kind === 'choice') { button.classList.add('right'); return finish(true); }
-        const slot = box.querySelectorAll('.slots > span')[placed++];
-        slot.innerHTML = face(option);
-        slot.className = 'full';
-        button.classList.add('used');
-        button.disabled = true;
-        sfx.hop(placed);
-        if (placed === c.options.length) return finish(true);
-        if (option.num != null) speak(option.label);
-        return;
-      }
-      left -= 1;
-      if (!adult) $('stars').innerHTML = stars();
-      if (left <= 0) return finish(false);
-      sfx.bad();
-      button.classList.remove('wrong');
-      void button.offsetWidth;
-      button.classList.add('wrong');
-      if (c.kind === 'choice') button.disabled = true;
-      else setTimeout(() => button.classList.remove('wrong'), 500);
-      $('result').textContent = tx.tryAgain;
-      speak([tx.tryAgain, c.prompt]);
-    };
+    },
   });
 }
-// Tantangan tidak bisa ditutup dengan tombol Esc atau Kembali.
-$('challenge').addEventListener('cancel', e => e.preventDefault());
-$('challenge').addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); });
 
 // ---------- Panel samping ----------
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const pips = n => Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'p' : ''}"></i>`).join('');
 const diceFaces = (dice, rolling) => dice.map(n => `<span class="die ${rolling ? 'rolling' : ''}">${pips(n)}</span>`).join('');
 const showDice = dice => { $('dice').innerHTML = diceFaces(dice, true); };
-const segment = (name, items, current) => `<div class="seg">${items.map(([value, label]) => `<label><input type="radio" name="${name}" id="${name}-${value}" value="${value}" ${value === current ? 'checked' : ''}>${label}</label>`).join('')}</div>`;
 const commonLevel = () => { const levels = new Set(SKILLS.map(s => settings.skills[s.id].level)); return levels.size === 1 ? [...levels][0] : null; };
 const levelItems = () => LEVELS[settings.lang].map((label, i) => [i, label]);
 const setAllLevels = level => SKILLS.forEach(s => { settings.skills[s.id].level = level; });
@@ -592,8 +502,7 @@ function startGame(who, team = settings.mode === 'team') {
 
 function celebrate() {
   sfx.win();
-  $('confetti').innerHTML = Array.from({ length: 60 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#d62a24', '#1d4fb8', '#1f7f45', '#7d35c4', '#fff'][i % 5]};animation-delay:${Math.random() * 1.2}s"></i>`).join('');
-  setTimeout(() => { $('confetti').innerHTML = ''; }, 4500);
+  confetti();
 }
 
 $('panel').addEventListener('click', e => {
@@ -800,8 +709,6 @@ $('records').addEventListener('click', e => {
 });
 
 // ---------- Tombol atas: bahasa, suara, musik ----------
-const navButton = (id, icon, label) => { $(id).innerHTML = `${icon}<span>${label}</span>`; };
-
 function showNav() {
   tx = TEXT[settings.lang];
   document.documentElement.lang = settings.lang;

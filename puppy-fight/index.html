@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Puppy Fight</title>
+  <meta name="description" content="Permainan pesawat untuk balita: geser pesawat anak anjing, kumpulkan bintang, dan jawab soal bersuara untuk membuka kado.">
+  <meta name="theme-color" content="#8ed4ea">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="icon" href="../icons/puppy-fight-192.png">
+  <link rel="apple-touch-icon" href="../icons/puppy-fight-apple.png">
+  <link rel="stylesheet" href="../fonts/fonts.css">
+  <link rel="stylesheet" href="../shared/style.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="heading"><a id="home" href="../" aria-label="Semua permainan"></a><h1 id="title">Puppy Fight</h1></div>
+    <nav>
+      <button id="lang" type="button"></button>
+      <button id="sound" type="button"></button>
+      <button id="music" type="button"></button>
+      <button id="open-settings" type="button"></button>
+    </nav>
+  </header>
+  <main>
+    <div id="hud" hidden>
+      <span id="hearts" role="img"></span>
+      <span id="stars-got" role="img"><i id="bar"></i><b id="count"></b></span>
+      <button id="pause" type="button"></button>
+    </div>
+    <div id="stage">
+      <canvas id="sky" role="img" tabindex="0"></canvas>
+      <section id="card"></section>
+    </div>
+  </main>
+  <p id="status" class="sr" role="status"></p>
+
+  <dialog id="challenge" aria-labelledby="ch-prompt"></dialog>
+  <dialog id="settings" aria-labelledby="set-title"></dialog>
+  <div id="confetti" aria-hidden="true"></div>
+  <noscript>Permainan ini memerlukan JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

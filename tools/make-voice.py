@@ -4,7 +4,7 @@
   Unduh dari https://github.com/k2-fsa/sherpa-onnx/releases:
     tts-models: vits-piper-id_ID-news_tts-medium, vits-piper-en_US-kristin-medium
     asr-models: sherpa-onnx-whisper-base
-  python tools/make-voice.py FOLDER_MODEL id|en [POLA]
+  python tools/make-voice.py FOLDER_MODEL id|en ular-tangga|puppy-fight [POLA]
 
 Hanya kalimat yang belum ada rekamannya yang direkam. Kalimat yang cocok dengan POLA (regex) direkam ulang.
 
@@ -15,8 +15,9 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VOICES = {'id': ('id_ID-news_tts', 0.88), 'en': ('en_US-kristin', 0.88)}
-# Ejaan khusus supaya diucapkan dengan benar.
-SAY = {'id': {}, 'en': {}}
+# Ejaan khusus supaya diucapkan dengan benar. Tanda | berarti jeda singkat.
+LETTERS = dict(zip('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'a be ce de e ef ge ha i je ka el em en o pe ki er es te u fe we eks ye zet'.split()))
+SAY = {'id': {f'huruf {a}': f'huruf | {b}' for a, b in LETTERS.items()}, 'en': {}}
 TAKES = int(os.environ.get('TAKES', 4))
 SPEEDS = [1, 0.9, 1.08, 0.82]  # dicoba bergantian
 
@@ -55,13 +56,17 @@ def record(text):
         say += '.'
     best = None
     for take in range(TAKES):
-        made = tts.generate(say[0].upper() + say[1:], sid=0, speed=VOICES[LANG][1] * SPEEDS[take % 4])
-        x, rate = np.array(made.samples, 'float32'), made.sample_rate
-        loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
-        x = x[max(0, loud[0] - rate // 50):loud[-1] + rate // 12]
+        parts = []
+        for part in say.split('|'):
+            part = part.strip()
+            made = tts.generate(part[0].upper() + part[1:], sid=0, speed=VOICES[LANG][1] * SPEEDS[take % 4])
+            x, rate = np.array(made.samples, 'float32'), made.sample_rate
+            loud = np.flatnonzero(np.abs(x) > 0.02 * np.abs(x).max())
+            parts += [x[max(0, loud[0] - rate // 50):loud[-1] + rate // 12], np.zeros(rate // 8, 'float32')]
+        x = np.concatenate(parts[:-1])
         x = np.clip(x * min(0.13 / np.sqrt(np.mean(x ** 2)), 0.95 / np.abs(x).max()), -1, 1)
         heard = hear(x, rate)
-        score = difflib.SequenceMatcher(None, plain(text).replace(' ', ''), plain(heard).replace(' ', '')).ratio()
+        score = difflib.SequenceMatcher(None, plain(say).replace(' ', ''), plain(heard).replace(' ', '')).ratio()
         if best is None or score > best[0]:
             best = (score, heard.strip(), x, rate)
         if score > 0.99:
@@ -72,14 +77,14 @@ def record(text):
 
 
 if __name__ == '__main__':
-    models, lang = os.path.abspath(sys.argv[1]), sys.argv[2]
-    lines = json.loads(subprocess.run(['node', f'{ROOT}/tools/voice-lines.mjs'], capture_output=True, check=True).stdout)[lang]
-    out = f'{ROOT}/ular-tangga/voice/{lang}'
+    models, lang, game = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]
+    lines = json.loads(subprocess.run(['node', f'{ROOT}/tools/voice-lines.mjs'], capture_output=True, check=True).stdout)[game][lang]
+    out = f'{ROOT}/{game}/voice/{lang}'
     clips = {}
     if os.path.exists(out + '.json'):
         old = open(out + '.bin', 'rb').read()
         clips = {t: old[a:a + n] for t, (a, n) in json.load(open(out + '.json')).items() if t in lines}
-    again = re.compile(sys.argv[3]) if len(sys.argv) > 3 else None
+    again = re.compile(sys.argv[4]) if len(sys.argv) > 4 else None
     todo = [t for t in lines if t not in clips or (again and again.search(t))]
     with multiprocessing.get_context('spawn').Pool(int(os.environ.get('JOBS', 4)), setup, (models, lang)) as pool:
         made = pool.map(record, todo, chunksize=4)
@@ -89,7 +94,7 @@ if __name__ == '__main__':
         mp3 = clips[text]
         index[text] = [len(blob), len(mp3)]
         blob += mp3
-    os.makedirs(f'{ROOT}/ular-tangga/voice', exist_ok=True)
+    os.makedirs(f'{ROOT}/{game}/voice', exist_ok=True)
     open(out + '.bin', 'wb').write(blob)
     json.dump(index, open(out + '.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     print(f'{lang}: {len(made)} kalimat, {len(blob) / 1e6:.1f} MB, rata-rata {np.mean([m[2] for m in made] or [1]):.3f}')

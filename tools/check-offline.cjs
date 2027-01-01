@@ -12,7 +12,7 @@ const U=srv.url+'ular-tangga/?sw';const b=await chromium.launch();const c=await 
 const ready=async()=>{for(let i=0;i<40;i++){if(await p.evaluate(async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'))return;await p.waitForTimeout(200)}throw new Error('never activated')};
 const title=()=>p.textContent('#title');
 await p.goto(U);await ready();await p.evaluate(()=>localStorage['ular-tangga:records']=JSON.stringify({players:{x:{name:'X'}},history:[]}));
-srv.up=false;await p.goto(U);console.log('offline game:',await title(),await p.isVisible('#start'));await p.goto(srv.url+'?sw');console.log('offline hub:',await p.title(),'logo',await p.$eval('h1 img',i=>i.decode().then(()=>i.naturalWidth)),'font',await p.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('700 20px "Baloo 2"')}));srv.up=true;
+srv.up=false;await p.goto(U);console.log('offline game:',await title(),await p.isVisible('#start'));await p.goto(srv.url+'?sw');console.log('offline hub:',await p.title(),'logo',await p.$eval('h1 img',i=>i.decode().then(()=>i.naturalWidth)),'font',await p.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('700 20px "Baloo 2"')}));await p.goto(srv.url+'puppy-fight/?sw');await p.waitForSelector('#start');console.log('offline puppy:',await p.title());srv.up=true;
 const T=D+'ular-tangga/js/text.js';const orig=fs.readFileSync(T,'utf8');const build=()=>execFileSync('node',[D+'tools/build-sw.mjs']);
 const v=n=>orig.replace(/title: '[^']*'/,`title: 'Versi ${n}'`);
 // half-finished publish: new sw.js, old file

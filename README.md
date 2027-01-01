@@ -5,6 +5,7 @@ Web games for my toddler. Plain HTML, CSS and JavaScript. They can be installed 
 | Game | Folder | About |
 | --- | --- | --- |
 | Ular Tangga Bocil dan Dokter | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, harder timed questions for adults, a team mode, stickers, a leaderboard and a progress report |
+| Puppy Fight | [`puppy-fight/`](puppy-fight/) | A gentle upward-scrolling plane game for ages 3 to 4. A puppy throws bones at cats, monkeys and frogs, who turn into clouds and stars to collect. Gifts and a tired plane open a spoken question (numbers, letters, colours, animals, things, shapes). Two speeds, two question levels, no game over |
 
 ## Run locally
 
@@ -24,7 +25,7 @@ Requires Node.js 22 or newer.
 node --test
 ```
 
-With Playwright installed, `node tools/check-play.cjs` plays full games in a browser, `node tools/check-offline.cjs` tests offline use and updates, and `node tools/check-live.mjs` compares the published site with this copy.
+With Playwright installed, `node tools/check-play.cjs` plays full games of Ular Tangga in a browser, `node tools/check-play-puppy.cjs` does the same for Puppy Fight, `node tools/check-offline.cjs` tests offline use and updates, and `node tools/check-live.mjs` compares the published site with this copy.
 
 ## Publish a change
 
@@ -42,17 +43,18 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 
 1. Put it in its own folder with an `index.html`.
 2. Add a `<li>` for it in the root `index.html`, and a row in the table above.
-3. Use relative links, and prefix `localStorage` keys with the folder name (such as `ular-tangga:settings`), because all the games share one origin.
+3. Load `shared/style.css` before the game's own, and use the modules in `shared/js/` (pictures, questions, question box, sound).
+4. Use relative links, and prefix `localStorage` keys with the folder name (such as `ular-tangga:settings`), because all the games share one origin.
 
 ## Credits
 
-The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The site logo and the game icon were supplied by the repository owner. Pictures in Ular Tangga Bocil dan Dokter are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
+The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The site logo and the game icon were supplied by the repository owner. The planes, clouds and gifts in Puppy Fight, and its icon, were drawn for this project. The pictures in `shared/js/art.js` are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
 
-The recorded voices in `ular-tangga/voice/` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl). The Indonesian recordings are for non-commercial use only (CC BY-NC-SA 4.0), see `ular-tangga/voice/LICENSE.txt`.
+The recorded voices in `ular-tangga/voice/` and `puppy-fight/voice/` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl). The Indonesian recordings are for non-commercial use only (CC BY-NC-SA 4.0), see `ular-tangga/voice/LICENSE.txt`.
 
 ## Voice recordings
 
-Every fixed sentence in Ular Tangga Bocil dan Dokter has a recording. After changing or adding a sentence, run `tools/make-voice.py` again (the instructions are at the top of that file), then `node tools/build-sw.mjs`. A sentence without a recording is read by the device's own voice.
+Every fixed sentence has a recording. Puppy Fight also uses the ones of Ular Tangga Bocil dan Dokter, and `puppy-fight/voice/` has only its extra sentences. After changing or adding a sentence, run `tools/make-voice.py` again (the instructions are at the top of that file), then `node tools/build-sw.mjs`. A sentence without a recording is read by the device's own voice.
 
 ## Question bank
 

@@ -10,8 +10,8 @@ import { emptyBank, fieldsOf, readBank } from '../ular-tangga/js/bank.js';
 import { inflate } from '../ular-tangga/js/xlsx.js';
 import { deflateRawSync } from 'node:zlib';
 import { TEXT } from '../ular-tangga/js/text.js';
-import { SKILLS, STICKERS, DEFAULT_FAMILY, makeChallenge, nextSkill, pictureOf } from '../ular-tangga/js/challenges.js';
-import { hasArt } from '../ular-tangga/js/art.js';
+import { SKILLS, STICKERS, DEFAULT_FAMILY, makeChallenge, nextSkill, pictureOf } from '../shared/js/challenges.js';
+import { hasArt } from '../shared/js/art.js';
 
 const bank = readBank(readFileSync(new URL('../ular-tangga/questions/bank-soal.xlsx', import.meta.url)));
 

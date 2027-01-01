@@ -1,7 +1,7 @@
 // Soal untuk pemain dewasa: jauh lebih sulit dan dijawab dengan batas waktu.
 // Hasilnya sama bentuknya dengan makeChallenge, dengan pilihan berupa teks.
 // Hitungan dibuat di sini; pengetahuan umum dan soal medis ada di questions/bank-soal.xlsx.
-import { pick, shuffle } from './challenges.js';
+import { pick, shuffle } from '../../shared/js/challenges.js';
 
 const between = (min, max, rng) => min + Math.floor(rng() * (max - min + 1));
 
