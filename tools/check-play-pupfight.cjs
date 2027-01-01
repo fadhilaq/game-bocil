@@ -1,0 +1,134 @@
+// Memainkan semua 20 level Pupfight di browser, empat dunia bersamaan dengan ukuran layar dan bahasa berbeda, sekitar satu menit.
+// Jalankan: node tools/check-play-pupfight.cjs [FOLDER_GAMBAR]. Perlu Playwright. Baris ERR, EXTERNAL, 4xx, UNRECORDED, atau "false" berarti ada masalah.
+const { chromium } = require('playwright');
+const path = require('path');
+const { serve } = require('./serve.cjs');
+const S = (process.argv[2] || require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'bocil-'))) + '/';
+
+// Waktu dipercepat: dunia dihitung beberapa kali untuk setiap layar, tetapi hanya digambar sekali.
+// Suara perangkat dicatat; semestinya tidak pernah dipakai.
+const init = ([settings, done, fast]) => {
+  const raf = window.requestAnimationFrame.bind(window);
+  let count = 0;
+  window.requestAnimationFrame = f => {
+    count += 1;
+    const now = count * 1000 / 60;
+    return count % fast ? queueMicrotask(() => f(now)) : raf(() => f(now));
+  };
+  for (const name of ['drawImage', 'fillRect', 'fill', 'stroke']) {
+    const real = CanvasRenderingContext2D.prototype[name];
+    CanvasRenderingContext2D.prototype[name] = function (...x) { if (this.canvas.id !== 'sky' || count % fast === 0) real.apply(this, x); };
+  }
+  const later = window.setTimeout;
+  window.setTimeout = (f, ms, ...a) => later(f, ms / 5, ...a);
+  window.__device = [];
+  speechSynthesis.getVoices = () => [{ lang: 'id-ID', name: 'x' }];
+  speechSynthesis.speak = u => { window.__device.push(u.text); later(() => u.onend?.(), 5); };
+  Object.defineProperty(SpeechSynthesisUtterance.prototype, 'voice', { set() {}, get() { return null; } });
+  if (!localStorage['pupfight:settings']) {
+    localStorage['pupfight:settings'] = JSON.stringify(settings);
+    localStorage['pupfight:progress'] = JSON.stringify({ stars: 0, flights: 0, done });
+  }
+};
+
+const look = () => ({ quiz: document.querySelector('#challenge').open, won: Boolean(document.querySelector('.cup')), said: document.querySelector('#status').textContent, got: parseInt(document.querySelector('#count').textContent, 10) });
+const answer = () => { const o = [...document.querySelectorAll('.opt:not(:disabled)')]; o[Math.floor(Math.random() * o.length)]?.click(); };
+
+async function play(browser, srv, { place, lang, w, h, speed }) {
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 2 : 1 });
+  const p = await context.newPage();
+  const say = (...x) => console.log(`dunia ${place}`, lang, ...x);
+  p.on('pageerror', e => say('ERR', e.message));
+  p.on('response', r => r.status() >= 400 && say(r.status(), r.url()));
+  p.on('request', r => !/^(http:\/\/localhost|data:)/.test(r.url()) && say('EXTERNAL', r.url()));
+  const done = {};
+  for (let d = 1; d < place; d++) for (let n = 1; n <= 5; n++) done[`${d}-${n}`] = 1;
+  await p.addInitScript(init, [{ lang, speed, level: speed }, done, 8]);
+  await p.goto(`${srv.url}pupfight/`);
+  await p.waitForSelector('#brief');
+  await p.waitForTimeout(500);
+  say('next level open, later ones closed', await p.$$eval('.levels .closed', x => x.length) === 4);
+  await p.click('.levels button:last-child');
+  say('closed level stays closed', /terkunci|locked/.test(await p.innerText('#status')) && await p.isVisible('#brief'));
+  await p.click('#brief');
+
+  let questions = 0;
+  for (let n = 1; n <= 5; n++) {
+    await p.waitForSelector('#start');
+    if (n === 3) await p.screenshot({ path: `${S}${place}-brief.png` });
+    await p.click('#start');
+    const box = await p.locator('#sky').boundingBox();
+    const end = Date.now() + 40000;
+    let won = false;
+    let shot = false;
+    let open = false;
+    for (let i = 0; Date.now() < end && !won; i++) {
+      const at = await p.evaluate(look);
+      won = at.won;
+      const ready = n === 5 ? /raksasa!$|giant \w+( balloon)?!$/.test(at.said) : at.got >= 2;
+      if (ready && !at.quiz && !won && !shot) { shot = true; await p.waitForTimeout(n === 5 ? 120 : 10); await p.screenshot({ path: `${S}${place}-${n}.png` }); }
+      if (at.quiz) {
+        if (!open) { questions += 1; if (questions === 1) await p.screenshot({ path: `${S}${place}-quiz.png` }); }
+        await p.evaluate(answer);
+        await p.waitForTimeout(40);
+      } else if (!won) {
+        await p.mouse.move(box.x + box.width * (0.5 + 0.42 * Math.sin(i / 8)), box.y + box.height * (0.72 + 0.1 * Math.sin(i / 11)));
+        await p.waitForTimeout(12);
+      }
+      open = at.quiz;
+    }
+    say(`${place}-${n}`, won);
+    if (!won) return;
+    if (n === 1) { await p.waitForTimeout(100); await p.screenshot({ path: `${S}${place}-won.png` }); }
+    if (n < 5) await p.click('#next');
+  }
+  const last = place === 4;
+  say('next world offered', Boolean(await p.$('#next')) !== last);
+  await p.click('#map');
+  const saved = await p.evaluate(() => JSON.parse(localStorage['pupfight:progress']));
+  say('saved', Object.keys(saved.done).length === place * 5 && saved.flights === 5 && saved.stars > 50, `${saved.stars} bintang, ${questions} soal`);
+  await p.screenshot({ path: `${S}${place}-map.png` });
+  await p.reload();
+  await p.waitForSelector('.total');
+  say('kept after reload', (await p.innerText('.total')).includes(saved.stars) && (last || await p.$eval('.levels [aria-pressed=true]', x => x.innerText.trim()) === `${place + 1}-1`));
+
+  // Jeda: bisa dilanjutkan atau diakhiri.
+  await p.click('#brief');
+  await p.click('#start');
+  await p.click('#pause');
+  await p.click('#resume');
+  say('resumed', await p.isVisible('#pause') && !(await p.isVisible('#resume')));
+  await p.click('#pause');
+  await p.click('#map');
+
+  // Setelan: jenis soal terakhir tidak bisa dimatikan, dan semua level bisa dibuka.
+  await p.click('#lang');
+  await p.click('#open-settings');
+  for (const box of await p.$$('.switch[data-topic]')) await box.click();
+  say('one topic stays on', await p.$$eval('.switch[data-topic]:checked', x => x.length) === 1 && await p.innerText('#topic-note') !== '');
+  await p.click('#open-all');
+  await p.click('#close-settings');
+  await p.click('[data-world="3"]');
+  say('all levels open', await p.$$eval('.levels .closed', x => x.length) === 0);
+  const device = await p.evaluate(() => window.__device);
+  if (device.length) say('UNRECORDED', device);
+  await p.reload();
+  await p.waitForSelector('#brief');
+  say('settings kept', await p.evaluate(l => document.documentElement.lang !== l && JSON.parse(localStorage['pupfight:settings']).openAll, lang));
+  await p.click('#home');
+  await p.waitForURL(/game-bocil\/$/);
+  say('home', true);
+  await context.close();
+}
+
+(async () => {
+  const srv = await serve(path.join(__dirname, '..'));
+  const browser = await chromium.launch();
+  await Promise.all([
+    { place: 1, lang: 'id', w: 390, h: 844, speed: 0 }, { place: 2, lang: 'en', w: 320, h: 568, speed: 0 },
+    { place: 3, lang: 'id', w: 820, h: 1180, speed: 1 }, { place: 4, lang: 'en', w: 1280, h: 800, speed: 1 },
+  ].map(o => play(browser, srv, o)));
+  await browser.close();
+  srv.close();
+  console.log('gambar di', S);
+})().catch(e => { console.log('FAILED', e.message.slice(0, 400)); process.exit(1); });

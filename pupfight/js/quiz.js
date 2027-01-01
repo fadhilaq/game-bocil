@@ -1,4 +1,4 @@
-// Soal untuk Puppy Fight. Sebagian besar memakai soal bersama; angka dan huruf ditambahkan di sini.
+// Soal untuk Pupfight. Sebagian besar memakai soal bersama; angka dan huruf ditambahkan di sini.
 import { NUMBER_WORDS, SKILLS, inLang, makeChallenge, pick, shuffle } from '../../shared/js/challenges.js';
 
 const shared = id => { const { name, art } = SKILLS.find(s => s.id === id); return { id, name, art }; };

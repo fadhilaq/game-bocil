@@ -13,7 +13,7 @@ Web games for toddlers (about 3 to 4 years old) that the whole family plays toge
 
 - **Plain HTML, CSS and JavaScript modules.** No framework, build step, runtime dependency, tracker or request to another site.
 - **One folder per game** with its own `index.html`, a link in the root `index.html` and a row in the README table. Use relative links. Prefix `localStorage` keys with the folder name, such as `ular-tangga:settings`.
-- **Indonesian and English**, Indonesian first. Every visible text comes from a table like `ular-tangga/js/text.js` or `puppy-fight/js/text.js`, with the same keys in both languages.
+- **Indonesian and English**, Indonesian first. Every visible text comes from a table like `ular-tangga/js/text.js` or `pupfight/js/text.js`, with the same keys in both languages.
 - **Phone first:** the play area fills the width and controls sit below. Check 320, 390, 820 and 1280 px wide, with no sideways scrolling. Touch targets are at least 48 px.
 - **Toddlers cannot read:** say prompts aloud, use pictures, keep few choices on screen, and never punish harshly. Extra rules and options belong in settings.
 - **Sound starts only after a tap**, with separate switches for sound and music. Music gets quieter during speech.
@@ -48,7 +48,7 @@ Stickers and results are saved under `ular-tangga:records`. If games should shar
 
 1. `node tools/build-sw.mjs` after any file change. It lists the files for offline use; `node --test` fails if it was forgotten.
 2. `node --test`, with tests for new rules in `test/`.
-3. `node tools/check-play.cjs` plays full games of Ular Tangga, `node tools/check-play-puppy.cjs` plays Puppy Fight, and `node tools/check-offline.cjs` tests offline use and updates. Each takes up to a minute and they can run at the same time. Write a similar play check for a new game.
+3. `node tools/check-play.cjs` plays full games of Ular Tangga, `node tools/check-play-pupfight.cjs` plays Pupfight, and `node tools/check-offline.cjs` tests offline use and updates. Each takes up to a minute and they can run at the same time. Write a similar play check for a new game.
 4. Look at screenshots at the widths above, in both languages.
 
 After the owner agrees and it is pushed to `main`, run `node tools/check-live.mjs`. Pages can take a minute or more.

@@ -1,45 +1,93 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ENEMIES, H, HEARTS, POWERS, newWorld, step, steer, resize, givePower, giveStars, revive } from '../puppy-fight/js/world.js';
-import { TOPICS, makeQuestion } from '../puppy-fight/js/quiz.js';
-import { TEXT } from '../puppy-fight/js/text.js';
-import { puppyLines, voiceLines } from '../tools/voice-lines.mjs';
+import { COUNT, WORLDS, isOpen, labelOf, levelAt, nextLevel } from '../pupfight/js/levels.js';
+import { hasSprite } from '../pupfight/js/sprites.js';
+import { ENEMIES, H, HEARTS, POWERS, boltOf, newWorld, step, steer, resize, givePower, giveStars, revive } from '../pupfight/js/world.js';
+import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
+import { TEXT } from '../pupfight/js/text.js';
+import { pupfightLines, voiceLines } from '../tools/voice-lines.mjs';
 import { hasArt } from '../shared/js/art.js';
 
 // Angka acak yang selalu sama, supaya hasil uji tidak berubah-ubah.
 const dice = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const enemy = (kind, x, y) => ({ kind, hp: ENEMIES[kind].hp, r: ENEMIES[kind].r, x, y, baseX: x, vx: 0, vy: 0, phase: 0, hit: 0, age: 0 });
-const quiet = () => Object.assign(newWorld(), { enemyIn: 1e9, giftIn: 1e9 });
+const quiet = () => Object.assign(newWorld(), { enemyIn: 1e9, giftIn: 1e9, hazardIn: 1e9, friendIn: 1e9 });
 const run = (w, seconds) => { const all = []; for (let t = 0; t < seconds; t += 1 / 60) all.push(...step(w, 1 / 60)); return all; };
 
-// Memainkan satu penerbangan. right = peluang menjawab benar; move menggerakkan pesawat.
-function fly({ seed, pace = 0, sky = 0, w = 300, right = 0.6, move }) {
+// Memainkan satu level. right = peluang menjawab benar; move menggerakkan pesawat.
+function fly({ seed, pace = 0, level = 0, w = 300, right = 0.6, move }) {
   const rng = dice(seed);
-  const world = newWorld({ w, pace, sky });
+  const world = newWorld({ w, pace, level });
   let quizzes = 0;
   while (world.phase !== 'won' && world.t < 900) {
     move(world, rng);
-    for (const e of step(world, 1 / 60, rng)) {
+    const events = step(world, 1 / 60, rng);
+    assert.ok(events.filter(e => e.type === 'gift' || e.type === 'tired').length <= 1, 'only one question at a time');
+    for (const e of events) {
       if (e.type === 'gift') { quizzes++; rng() < right ? givePower(world, e.power) : giveStars(world, 3); }
       if (e.type === 'tired') { quizzes++; revive(world, rng() < right); }
     }
+    assert.ok(world.player.hearts > 0);
   }
   return { world, quizzes };
 }
 
-test('every flight can be finished, even with wild steering and only wrong answers', () => {
-  const wild = (world, rng) => { if (rng() < 0.02) steer(world, rng() * world.w, 200 + rng() * 400); };
-  for (const pace of [0, 1]) for (const sky of [0, 1, 2]) for (const w of [250, 420, 560]) for (let seed = 1; seed <= 4; seed++) {
-    const { world, quizzes } = fly({ seed: seed * 977, pace, sky, w, right: 0, move: wild });
-    assert.equal(world.phase, 'won', `pace ${pace}, sky ${sky}, width ${w}`);
-    assert.ok(world.t < 420, `took ${Math.round(world.t)} seconds`);
-    assert.ok(quizzes >= 1);
+const wild = (world, rng) => { if (rng() < 0.02) steer(world, rng() * world.w, 200 + rng() * 400); };
+
+test('every level can be finished with wild steering and only wrong answers', () => {
+  for (let level = 0; level < COUNT; level++) for (const pace of [0, 1]) for (const w of [250, 560]) for (let seed = 1; seed <= 2; seed++) {
+    const { world } = fly({ seed: seed * 977 + level, pace, level, w, right: 0, move: wild });
+    assert.equal(world.phase, 'won', `level ${labelOf(level)}, pace ${pace}, width ${w}`);
+    assert.ok(world.t < 420, `level ${labelOf(level)} took ${Math.round(world.t)} seconds`);
   }
 });
 
-test('a flight is finished even when the plane is never moved', () => {
-  for (let seed = 1; seed <= 6; seed++) assert.equal(fly({ seed: seed * 31, w: 330, move() {} }).world.phase, 'won');
+test('every level is finished even when the plane is never moved', () => {
+  for (let level = 0; level < COUNT; level++) for (const w of [260, 540]) {
+    const { world } = fly({ seed: 31 + level, w, level, move() {} });
+    assert.equal(world.phase, 'won', labelOf(level));
+  }
+});
+
+test('levels open one by one, and a parent can open them all', () => {
+  assert.deepEqual([labelOf(0), labelOf(4), labelOf(5), labelOf(COUNT - 1)], ['1-1', '1-5', '2-1', '4-5']);
+  const done = {};
+  for (let i = 0; i < COUNT; i++) {
+    assert.equal(nextLevel(done), i);
+    assert.ok(isOpen(i, done) && (i + 1 >= COUNT || !isOpen(i + 1, done)));
+    assert.ok(isOpen(i, {}, true));
+    done[labelOf(i)] = 1;
+  }
+  assert.equal(nextLevel(done), 0);
+  assert.deepEqual([2, 7, 12, 17].map(i => levelAt(i).type), ['rescue', 'rescue', 'fire', 'rescue']);
+  for (const world of WORLDS) for (const kind of world.enemies) assert.ok(ENEMIES[kind] && hasSprite(kind), kind);
+  for (const world of WORLDS) for (const kind of [world.boss, ...world.hazards, ...world.friends.map(f => `friend-${f}`)]) assert.ok(hasSprite(kind), kind);
+});
+
+test('rescue levels have nothing to throw at, and lightning always warns first', () => {
+  const world = newWorld({ level: 2 });
+  steer(world, 200, 600);
+  const rng = dice(5);
+  let last = '';
+  for (let i = 0; i < 60 * 30 && world.phase === 'fly'; i++) {
+    step(world, 1 / 60, rng);
+    world.player.hearts = HEARTS;
+    assert.equal(world.bones.length + world.enemies.length, 0);
+    const storm = world.hazards.find(h => h.kind === 'storm');
+    const now = storm ? boltOf(storm) : '';
+    if (now === 'strike' && last !== 'strike') assert.equal(last, 'warn');
+    last = now;
+  }
+  assert.ok(world.got > 0 || world.hazards.length);
+});
+
+test('a fire that is put out becomes a tree and counts', () => {
+  const w = Object.assign(quiet(), { level: levelAt(12), goal: 12 });
+  w.enemies.push({ ...enemy('fire', w.player.x, 300) });
+  const events = run(w, 3);
+  assert.equal(events.filter(e => e.type === 'out').length, 1);
+  assert.deepEqual([w.got, w.coins, w.trees.length, w.enemies.length], [1, 1, 1, 0]);
 });
 
 test('a hit enemy becomes a star, and touching the star collects it', () => {
@@ -130,9 +178,9 @@ test('both languages have the same texts', () => {
 
 test('every sentence has a recording (run: tools/make-voice.py)', () => {
   for (const lang of ['id', 'en']) {
-    const file = name => readFileSync(new URL(`../puppy-fight/voice/${lang}.${name}`, import.meta.url));
+    const file = name => readFileSync(new URL(`../pupfight/voice/${lang}.${name}`, import.meta.url));
     const index = JSON.parse(file('json'));
-    assert.deepEqual(puppyLines(lang).filter(line => !index[line]), []);
+    assert.deepEqual(pupfightLines(lang).filter(line => !index[line]), []);
     assert.equal(Math.max(...Object.values(index).map(([start, length]) => start + length)), file('bin').length);
     const shared = new Set(voiceLines(lang));
     assert.ok(Object.keys(index).every(line => !shared.has(line)));

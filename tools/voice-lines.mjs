@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { NUMBER_WORDS, SKILLS, STICKERS, inLang, makeChallenge } from '../shared/js/challenges.js';
 import { readBank } from '../ular-tangga/js/bank.js';
 import { TEXT } from '../ular-tangga/js/text.js';
-import { TEXT as PUPPY } from '../puppy-fight/js/text.js';
-import { TOPICS, makeQuestion } from '../puppy-fight/js/quiz.js';
+import { TEXT as PUPFIGHT } from '../pupfight/js/text.js';
+import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
 
 const bank = readBank(readFileSync(new URL('../ular-tangga/questions/bank-soal.xlsx', import.meta.url))).anak;
 
@@ -27,10 +27,11 @@ export function voiceLines(lang) {
   return [...lines].sort();
 }
 
-// Puppy Fight juga memakai rekaman Ular Tangga, jadi hanya kalimat yang belum ada di sana yang direkam.
-export function puppyLines(lang) {
-  const tx = PUPPY[lang];
-  const lines = new Set([tx.tryAgain, ...Object.values(tx.sayPower), ...Object.keys(tx).filter(k => /^say/.test(k) && typeof tx[k] === 'string').map(k => tx[k])]);
+// Pupfight juga memakai rekaman Ular Tangga, jadi hanya kalimat yang belum ada di sana yang direkam.
+export function pupfightLines(lang) {
+  const tx = PUPFIGHT[lang];
+  const spoken = Object.keys(tx).filter(k => /^say/.test(k)).flatMap(k => (typeof tx[k] === 'string' ? tx[k] : Object.values(tx[k])));
+  const lines = new Set([tx.tryAgain, ...spoken]);
   for (const { id } of TOPICS) for (const level of [0, 1]) for (let i = 0; i < 3000; i++) lines.add(makeQuestion({ on: { [id]: true }, level, lang }).prompt);
   const shared = new Set(voiceLines(lang));
   return [...lines].filter(line => !shared.has(line)).sort();
@@ -38,5 +39,5 @@ export function puppyLines(lang) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const both = lines => ({ id: lines('id'), en: lines('en') });
-  console.log(JSON.stringify({ 'ular-tangga': both(voiceLines), 'puppy-fight': both(puppyLines) }));
+  console.log(JSON.stringify({ 'ular-tangga': both(voiceLines), 'pupfight': both(pupfightLines) }));
 }
