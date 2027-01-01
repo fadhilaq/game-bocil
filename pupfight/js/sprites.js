@@ -19,7 +19,73 @@ const head = (id, x, y, size) => {
   const box = `x="${x}" y="${y}" width="${size}" height="${size}"`;
   return HEADS[id] ? `<svg ${box} viewBox="0 0 64 64"><g stroke-width="2.200">${HEADS[id]}</g></svg>` : token(id).replace('class="art"', box);
 };
-const goggles = '<path d="M25 46q25-15 50 0" fill="none" stroke-width="5"/><g fill="#bfe8fb"><circle cx="41" cy="38" r="8"/><circle cx="59" cy="38" r="8"/></g><path d="M37 37q1-3 4-3M55 37q1-3 4-3" stroke="#fff" stroke-width="2" fill="none"/>';
+// ---------- Hiasan dari bengkel (shop.js) ----------
+const shine = '<path d="M36 36q1-4 5-4M56 36q1-4 5-4" stroke="#fff" stroke-width="2" fill="none"/>';
+const strap = (width = 5) => `<path d="M25 46q25-15 50 0" fill="none" stroke-width="${width}"/>`;
+const lens = (d, left, right = left) => `<path d="${d}" fill="${left}"/><path d="${d}" fill="${right}" transform="translate(20 0)"/>`;
+const GOGGLES = {
+  pilot: `${strap()}<g fill="#bfe8fb"><circle cx="41" cy="38" r="8"/><circle cx="59" cy="38" r="8"/></g><path d="M37 37q1-3 4-3M55 37q1-3 4-3" stroke="#fff" stroke-width="2" fill="none"/>`,
+  dark: `${strap(4)}<path d="M46 35h8"/>${lens('M30 31h19v6q-1 9-9.500 9T30 37z', '#3b3f58')}${shine}`,
+  redblue: `${strap(4)}<path d="M26 29h48v19H56l-6-5-6 5H26z" fill="#fffaf0"/><path d="M31 33h15v9l-3 2H31z" fill="#ef4f4f"/><path d="M54 33h15v11H57l-3-2z" fill="#3c8fe0"/>`,
+  diving: `${strap()}<path d="M34 27h32q9 0 9 10t-9 11H56l-6-5-6 5H34q-9 0-9-11t9-10z" fill="#ffca3a"/><path d="M35 31h30q6 0 6 6t-6 7h-8l-7-5-7 5h-8q-6 0-6-7t6-6z" fill="#aee6f7" stroke-width="2"/><path d="M33 37q1-3 5-3" stroke="#fff" fill="none"/>`,
+  heart: `${strap(4)}${lens('M40 50C22 39 29 25 40 33 51 25 58 39 40 50z', '#ff6fa5')}<path d="M33 37q0-4 4-4M53 37q0-4 4-4" stroke="#fff" stroke-width="2" fill="none"/>`,
+  starry: `${strap(4)}${lens('M40 26l3.500 7.500 8 1-6 5.500 1.600 8-7.100-4-7.100 4 1.600-8-6-5.500 8-1z', '#ffd21a', '#ff8fc0')}`,
+};
+const RAINBOW = '<defs><linearGradient id="pelangi" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="84"><stop offset="0" stop-color="#f25f5f"/><stop offset=".2" stop-color="#ffa53d"/><stop offset=".4" stop-color="#ffd93b"/><stop offset=".6" stop-color="#5cc46a"/><stop offset=".8" stop-color="#4a9be8"/><stop offset="1" stop-color="#a06be0"/></linearGradient></defs>';
+// Warna badan, kilau, dan warna pasangan untuk hidung dan ekor.
+const PAINTS = {
+  red: ['#ef5f5f', '#ffb3a8', '#ffca54'], blue: ['#4a93e6', '#b5d8fb', '#ffca54'], green: ['#55b865', '#b9ebbd', '#ffca54'],
+  yellow: ['#ffcb3d', '#fff0b3', '#4a93e6'], purple: ['#9a6fdc', '#d8c2f8', '#ff9fc6'], rainbow: ['url(#pelangi)', '#ffffff', '#fffaf0'],
+};
+// Sayap kiri saja; sayap kanan adalah cerminannya. [bentuk, kilau, garis hias]
+const WINGS = {
+  straight: ['M50 42H14Q3 43 3 54t11 12h36z', 'M14 47h36', 'M16 42v24'],
+  tapered: ['M50 32L0 47q-7 2-7 8t7 7l50 12z', 'M2 52l48-14', 'M8 45v19'],
+  triangle: ['M50 12L-6 74q-4 7 4 8h52z', 'M4 70L50 20', 'M8 59v23'],
+  vee: ['M50 40L2 74q-9 6-5 13t15 3l38-22z', 'M4 79l46-32', 'M13 66l6 18'],
+  double: ['M50 28H6q-10 0-10 8t10 8h44zM50 58H6q-10 0-10 8t10 8h44z', 'M6 32h44M6 62h44', 'M7 44v14M15 44v14'],
+  butterfly: ['M50 52C30 8-2 8-7 26c-3 16 9 26 23 28C2 56-6 68 1 80c9 14 30 6 49-18z', 'M0 30q3-10 14-9M6 70q2-6 9-7', ''],
+};
+const ENGINES = {
+  propeller: '',
+  rocket: '<path d="M39 76h22v22q0 6-11 6t-11-6z" fill="#c9d3de"/><path d="M39 93h22" stroke="#ef5f5f" stroke-width="5"/>',
+  rockets: [17, 83].map(x => `<path d="M${x - 8} 66q0-12 8-18 8 6 8 18v26H${x - 8}z" fill="#e6ecf2"/><path d="M${x - 8} 66q0-12 8-18 8 6 8 18z" fill="#ef5f5f"/><path d="M${x - 5} 92h10v6H${x - 5}z" fill="#8d9aa8"/>`).join(''),
+  trail: '<g stroke="none"><circle cx="50" cy="98" r="8" fill="#5b3422"/><circle cx="50" cy="98" r="5" fill="#fff6c4"/></g>',
+};
+// Semua bagian digambar dalam kotak 100 x 104; kotak yang lebih lebar memberi tempat untuk ujung sayap.
+const frame = body => `<g transform="translate(12 6)">${body}</g>`;
+function wingsOf({ paint, wings }) {
+  const [color, light] = PAINTS[paint];
+  const [shape, glow, band] = WINGS[wings];
+  const side = `<path d="${shape}" fill="${color}"/><path d="${glow}" stroke="${light}" stroke-width="4" fill="none"/>${band ? `<path d="${band}" stroke="#5b3422" stroke-width="9"/><path d="${band}" stroke="#fffaf0" stroke-width="5"/>` : `<g fill="${light}" stroke-width="2"><circle cx="5" cy="39" r="5"/><circle cx="10" cy="74" r="4"/></g>`}`;
+  return `${side}<g transform="matrix(-1 0 0 1 100 0)">${side}</g>`;
+}
+function bodyOf({ paint }) {
+  const [color, , trim] = PAINTS[paint];
+  return `<path d="M50 9q15 2 16 28v28q-3 30-16 34-13-4-16-34V37q1-26 16-28z" fill="${color}"/><path d="M37 27q3-16 13-18 10 2 13 18z" fill="${trim}"/>`;
+}
+const tailOf = ({ paint }) => `<path d="M32 84h36q7 0 7 7t-7 7H32q-7 0-7-7t7-7z" fill="${PAINTS[paint][2]}"/>`;
+const plane = look => frame(`${look.paint === 'rainbow' ? RAINBOW : ''}${tailOf(look)}${wingsOf(look)}${bodyOf(look)}${ENGINES[look.engine]}${head('dog-face', 17, 24, 66)}${GOGGLES[look.goggles]}`);
+
+// Gambar barang di rak. Sayap memakai warna pesawat yang sedang dicoba.
+export function itemPicture(shelf, id, look) {
+  const rainbow = id === 'rainbow' || (shelf === 'wings' && look.paint === 'rainbow') ? RAINBOW : '';
+  const [box, body] = {
+    goggles: () => ['20 18 60 40', GOGGLES[id]],
+    paint: () => ['0 0 100 84', `<path d="M24 30q26-34 52 0" fill="none"/><path d="M20 32h60l-5 44q-25 8-50 0z" fill="#e6ecf2"/><path d="M20 32q30-12 60 0v10q-4 8-9 0-5-4-7 6-1 14-8 12t-7-14q-3-6-7 0-4 8-9 1-4-6-7 0-4 2-6-5z" fill="${PAINTS[id][0]}"/>`],
+    wings: () => ['-12 4 124 100', wingsOf({ ...look, wings: id }) + bodyOf(look)],
+    engine: () => ({
+      propeller: ['0 0 100 84', '<g fill="#fffaf0"><ellipse cx="26" cy="42" rx="24" ry="9"/><ellipse cx="74" cy="42" rx="24" ry="9"/></g><circle cx="50" cy="42" r="10" fill="#ffca54"/>'],
+      rocket: ['8 40 84 76', `<g transform="translate(33 0)">${SHELF_ROCKET}</g>`],
+      rockets: ['8 40 84 76', `<g transform="translate(12 0)">${SHELF_ROCKET}</g><g transform="translate(54 0)">${SHELF_ROCKET}</g>`],
+      trail: ['0 0 100 84', BANDS.map((c, i) => `<path d="M8 ${76 - i * 9}q42-46 84 0" transform="translate(0 -6)" fill="none" stroke="${c}" stroke-width="9"/>`).join('')],
+    })[id],
+  }[shelf]();
+  return ownIds(`<svg xmlns="http://www.w3.org/2000/svg" class="pic" viewBox="${box}" aria-hidden="true"><g stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${rainbow}${body}</g></svg>`);
+}
+const SHELF_ROCKET = '<path d="M9 92q8 22 8 22t8-22z" fill="#ffb23d"/><path d="M5 68q0-16 12-24 12 8 12 24v24H5z" fill="#e6ecf2"/><path d="M5 68q0-16 12-24 12 8 12 24z" fill="#ef5f5f"/>';
+export const BANDS = ['#f25f5f', '#ffa53d', '#ffd93b', '#5cc46a', '#4a9be8'];
+
 const BONE = '<path d="M10 11C2 12 1 3 8 3c1-4 8-4 8 1 0-5 7-5 8-1 7 0 6 9-2 8v16c8-1 9 8 2 8-1 4-8 4-8-1 0 5-7 5-8 1-7 0-6-9 2-8z" fill="#fffaf0"/>';
 const HEART = '<path d="M30 53C-8 28 10 0 30 16 50 0 68 28 30 53z" fill="#ef5f5f"/><path d="M15 24q1-8 8-8" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="4"/>';
 const STAR = '<path d="M30 4l7.500 16 17.500 2-13 12 3.500 17.500L30 43l-15.500 8.500L18 34 5 22l17.500-2z" fill="#ffd21a"/><path d="M18 24l7-1 3-7" fill="none" stroke="#fff6c4" stroke-width="3"/><g fill="#5b3422" stroke="none"><circle cx="25" cy="29" r="2.200"/><circle cx="35" cy="29" r="2.200"/></g><path d="M26 34q4 4 8 0" fill="none" stroke-width="2"/>';
@@ -29,13 +95,7 @@ const BUBBLE = '<circle cx="30" cy="30" r="25" fill="#9fdcf8" fill-opacity=".22"
 
 // nama: [lebar, tinggi, isi]
 const DRAW = {
-  puppy: [100, 104, `
-    <path d="M32 84h36q7 0 7 7t-7 7H32q-7 0-7-7t7-7z" fill="#ffca54"/>
-    <path d="M14 42h72q11 1 11 12t-11 12H14Q3 65 3 54t11-12z" fill="#ef5f5f"/><path d="M14 47h72" stroke="#ffb3a8" stroke-width="4"/>
-    <path d="M16 42v24M84 42v24" stroke="#fffaf0" stroke-width="6"/><path d="M12.500 42v24M19.500 42v24M80.500 42v24M87.500 42v24" stroke-width="1.500"/>
-    <path d="M50 9q15 2 16 28v28q-3 30-16 34-13-4-16-34V37q1-26 16-28z" fill="#ef5f5f"/>
-    <path d="M37 27q3-16 13-18 10 2 13 18z" fill="#ffca54"/>
-    ${head('dog-face', 17, 24, 66)}${goggles}`],
+  puppy: [124, 116, ''], // diisi oleh dress()
   cat: [92, 96, `
     <path d="M30 6h32q6 0 6 6t-6 6H30q-6 0-6-6t6-6z" fill="#ffca54"/>
     <path d="M13 36h66q10 1 10 11T79 58H13Q3 57 3 47t10-11z" fill="#9a72d6"/><path d="M13 41h66" stroke="#c3a4ee" stroke-width="4"/>
@@ -112,29 +172,48 @@ for (const id of ['cat-face', 'rabbit-face', 'panda', 'tiger-face', 'monkey']) {
 }
 export const hasSprite = name => name in DRAW;
 
+// Setiap gambar memakai nama gradasi sendiri; kalau sama, warnanya hilang saat gambar pertama sedang disembunyikan.
+let serial = 0;
+const ownIds = text => (text.includes('pelangi') ? text.replaceAll('pelangi', `pelangi${++serial}`) : text);
+
 export const svg = name => {
   const [w, h, body] = DRAW[name];
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="pic" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><g stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+  return ownIds(`<svg xmlns="http://www.w3.org/2000/svg" class="pic" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><g stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`);
 };
 
 // Setiap gambar disiapkan sekali pada ukuran layar, jadi menggambarnya ringan di ponsel lama.
 const sheets = {};
+let sheetScale = 0;
+async function load(name) {
+  const [w, h] = DRAW[name];
+  const img = new Image(w, h);
+  img.src = `data:image/svg+xml,${encodeURIComponent(svg(name))}`;
+  await img.decode().catch(() => {});
+  return { img, w, h };
+}
+function prepare(s) {
+  s.ready = document.createElement('canvas');
+  s.ready.width = Math.ceil(s.w * sheetScale);
+  s.ready.height = Math.ceil(s.h * sheetScale);
+  s.ready.getContext('2d').drawImage(s.img, 0, 0, s.ready.width, s.ready.height);
+}
 export async function loadSprites() {
-  await Promise.all(Object.entries(DRAW).map(async ([name, [w, h]]) => {
-    const img = new Image(w, h);
-    img.src = `data:image/svg+xml,${encodeURIComponent(svg(name))}`;
-    await img.decode().catch(() => {});
-    sheets[name] = { img, w, h };
-  }));
+  await Promise.all(Object.keys(DRAW).map(async name => { sheets[name] = await load(name); }));
+}
+export function sizeSprites(scale) {
+  sheetScale = scale;
+  Object.values(sheets).forEach(prepare);
 }
 
-export function sizeSprites(scale) {
-  for (const s of Object.values(sheets)) {
-    s.ready = document.createElement('canvas');
-    s.ready.width = Math.ceil(s.w * scale);
-    s.ready.height = Math.ceil(s.h * scale);
-    s.ready.getContext('2d').drawImage(s.img, 0, 0, s.ready.width, s.ready.height);
-  }
+// Memakaikan hiasan. Kalau hiasan diganti cepat-cepat, yang terakhir dipilih yang dipakai.
+let turn = 0;
+export async function dress(look) {
+  const mine = ++turn;
+  DRAW.puppy[2] = plane(look);
+  const sheet = await load('puppy');
+  if (mine !== turn) return;
+  if (sheetScale) prepare(sheet);
+  sheets.puppy = sheet;
 }
 
 // Menggambar dengan titik tengah di x, y.

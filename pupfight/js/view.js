@@ -1,6 +1,6 @@
 // Menggambar dunia ke canvas. Tidak mengubah aturan permainan.
 import { BOLT, GROUND, H, POWER_TIME, boltOf, ENEMIES } from './world.js';
-import { draw, sizeSprites } from './sprites.js';
+import { BANDS, dress, draw, sizeSprites } from './sprites.js';
 
 // Warna atas dan bawah, lalu pemandangan yang bergeser di bawah pesawat: [gambar, x, y, ukuran].
 const SCENES = {
@@ -19,6 +19,7 @@ export function makeView(canvas) {
   const clouds = Array.from({ length: 9 }, (_, i) => ({ x: (i * 0.37 + 0.1) % 1, y: i * 95, size: 0.7 + (i % 3) * 0.45, v: 14 + (i % 3) * 13 }));
   const dots = Array.from({ length: 40 }, (_, i) => [(i * 0.618) % 1, (i * i * 0.137 + i * 0.29) % 1, 1 + i % 3]);
   let puffs = [];
+  let engine = 'propeller';
   let scale = 1;
   let w = 400;
 
@@ -39,6 +40,7 @@ export function makeView(canvas) {
       const box = canvas.getBoundingClientRect();
       return [(e.clientX - box.left) / box.width * w, (e.clientY - box.top) / box.height * H];
     },
+    wear(look) { engine = look.engine; return dress(look); },
     puff(x, y, size = 1) { puffs.push({ x, y, size, age: 0 }); },
     clear() { puffs = []; },
     paint(world, dt) {
@@ -83,6 +85,7 @@ export function makeView(canvas) {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.tilt);
+      exhaust(ctx, engine, calm.matches ? 0 : world.t);
       draw(ctx, 'puppy', 0, 0, { size: 1, alpha: p.hearts > 0 ? blink : 1 });
       propeller(ctx, 0, -46, world.t);
       ctx.restore();
@@ -133,6 +136,33 @@ function rain(ctx, w, t) {
     ctx.lineTo(x - 5, y + 18);
   }
   ctx.stroke();
+}
+
+// Api roket atau jejak pelangi di belakang pesawat.
+function exhaust(ctx, engine, t) {
+  if (engine === 'trail') {
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    BANDS.forEach((color, i) => {
+      const x = (i - 2) * 7;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, 40);
+      for (let y = 50; y <= 104; y += 9) ctx.lineTo(x + Math.sin(t * 7 - y * 0.07) * (y - 40) * 0.07, y);
+      ctx.stroke();
+    });
+  }
+  for (const [x, y] of { rocket: [[0, 50]], rockets: [[-33, 44], [33, 44]] }[engine] || []) {
+    const long = 24 + Math.sin(t * 30 + x) * 4;
+    for (const [color, width, length] of [['#ff9a3d', 8, long], ['#ffe27a', 4, long * 0.6]]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x - width, y);
+      ctx.quadraticCurveTo(x - width, y + length * 0.5, x, y + length);
+      ctx.quadraticCurveTo(x + width, y + length * 0.5, x + width, y);
+      ctx.fill();
+    }
+  }
 }
 
 function propeller(ctx, x, y, t) {

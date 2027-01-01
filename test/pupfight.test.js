@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COUNT, WORLDS, isOpen, labelOf, levelAt, nextLevel } from '../pupfight/js/levels.js';
-import { hasSprite } from '../pupfight/js/sprites.js';
+import { SHELVES, buy, itemOf, owns, purse, readShop, wear } from '../pupfight/js/shop.js';
+import { hasSprite, itemPicture } from '../pupfight/js/sprites.js';
 import { ENEMIES, H, HEARTS, POWERS, boltOf, newWorld, step, steer, resize, givePower, giveStars, revive } from '../pupfight/js/world.js';
 import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
 import { TEXT } from '../pupfight/js/text.js';
@@ -168,6 +169,33 @@ test('topics change every time, and switched-off topics never appear', () => {
   const on = { huruf: true, warna: true, hewan: true };
   let last = {};
   for (let i = 0; i < 300; i++) { const c = makeQuestion({ on, last }); assert.ok(on[c.topic]); assert.notEqual(c.topic, last.topic); last = c; }
+});
+
+test('the workshop keeps old progress, and stars are spent only once', () => {
+  const p = readShop({ stars: 50 }); // data dari versi sebelum ada bengkel
+  assert.equal(purse(p), 50);
+  assert.deepEqual(p.look, { goggles: 'pilot', paint: 'red', wings: 'straight', engine: 'propeller' });
+  assert.equal(buy(p, 'butterfly'), false, 'too expensive');
+  wear(p, 'butterfly');
+  assert.equal(p.look.wings, 'straight', 'not owned, so not worn');
+  assert.equal(buy(p, 'triangle'), true);
+  assert.equal(buy(p, 'triangle'), false, 'already owned');
+  assert.deepEqual([purse(p), p.stars, p.look.wings], [20, 50, 'triangle']);
+  wear(p, 'straight');
+  assert.deepEqual(readShop(JSON.parse(JSON.stringify(p))), p, 'same after saving');
+  assert.ok(owns(p, 'triangle') && !owns(p, 'vee'));
+  // Data rusak tidak membuat permainan berhenti.
+  assert.deepEqual(readShop({ stars: 9, owned: ['x', 'heart', 'heart'], look: { paint: 'heart', goggles: 'heart', engine: 'trail' } }),
+    { stars: 9, spent: 0, owned: ['heart'], look: { goggles: 'heart', paint: 'red', wings: 'straight', engine: 'propeller' } });
+});
+
+test('every item in the workshop has a name and a picture', () => {
+  const { look } = readShop({});
+  for (const { id: shelf, items } of SHELVES) for (const { id } of items) {
+    assert.equal(itemOf(id).shelf, shelf);
+    for (const lang of ['id', 'en']) assert.ok(TEXT[lang].sayItem[id] && TEXT[lang].shelves[shelf], id);
+    assert.ok(!/undefined|NaN/.test(itemPicture(shelf, id, { ...look, [shelf]: id })), id);
+  }
 });
 
 test('both languages have the same texts', () => {

@@ -50,6 +50,8 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 
 `pupfight/js/levels.js` lists the worlds, which characters and obstacles each one has, and how much to collect per level. `world.js` has the rules, `sprites.js` the pictures and `view.js` the landscapes.
 
+`shop.js` lists the goggles, paint, wings and engines that stars can buy, with their prices. They only change how the plane looks. To add one, give it a drawing in `sprites.js`, a name under `sayItem` in both languages in `text.js`, and a recording. `pupfight:progress` keeps all stars ever earned in `stars` and the used ones in `spent`.
+
 ## Credits
 
 The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The site logo and the game icon were supplied by the repository owner. The planes, clouds and gifts in Pupfight, and its icon, were drawn for this project. The pictures in `shared/js/art.js` are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.

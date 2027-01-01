@@ -8,7 +8,8 @@ import { watchUpdates, keepData } from '../../pwa.js';
 import { H, HEARTS, newWorld, step, steer, resize, givePower, giveStars, revive, rest } from './world.js';
 import { COUNT, STAGES, WORLDS, isOpen, labelOf, levelAt, nextLevel } from './levels.js';
 import { TOPICS, makeQuestion } from './quiz.js';
-import { loadSprites, svg } from './sprites.js';
+import { SHELVES, buy, itemOf, owns, purse, readShop, wear } from './shop.js';
+import { itemPicture, loadSprites, svg } from './sprites.js';
 import { makeView } from './view.js';
 import { TEXT } from './text.js';
 
@@ -33,16 +34,19 @@ const settings = {
 };
 if (!Object.values(settings.topics).some(Boolean)) settings.topics.warna = true;
 const progress = { stars: 0, flights: 0, ...load(PROGRESS_KEY) };
+Object.assign(progress, readShop(progress));
 progress.done = { ...progress.done }; // { '1-1': berapa kali selesai }
 const saveSettings = () => save(SETTINGS_KEY, settings);
 
 let tx = TEXT[settings.lang];
-let state = 'menu'; // menu, brief, fly, quiz, pause, won
+let state = 'menu'; // menu, shop, brief, fly, quiz, pause, won
 let chosen = nextLevel(progress.done); // level yang dipilih di peta
 let world = newWorld({ level: chosen });
 let last = {}; // soal sebelumnya
 let applyUpdate = null;
 let goalPicture = '';
+let shelf = 'goggles'; // rak bengkel yang terbuka
+let tried = null; // barang yang sedang dilihat; boleh dicoba sebelum dibeli
 const view = makeView($('sky'));
 const say = (text, options) => { $('status').textContent = [].concat(text).join(' '); return speak(text, options); };
 
@@ -63,7 +67,7 @@ function mapCard() {
     const label = `${tx.levelName(l.label, done)}, ${tx.kinds[l.type]}${open(l.i) ? '' : `, ${tx.locked}`}`;
     return `<button type="button" data-level="${l.i}" class="${open(l.i) ? '' : 'closed'} ${done ? 'finished' : ''}" aria-pressed="${l.i === chosen}" aria-label="${label}"><span>${svg(open(l.i) ? pictureOf(l) : 'lock')}</span>${l.label}</button>`;
   }).join('');
-  return `<div class="worlds" role="group" aria-label="${tx.chooseWorld}">${worlds}</div><div class="levels" role="group" aria-label="${tx.chooseLevel}">${levels}</div>${mainButton('brief', tx.play(level.label))}`;
+  return `<div class="worlds" role="group" aria-label="${tx.chooseWorld}">${worlds}</div><div class="levels" role="group" aria-label="${tx.chooseLevel}">${levels}</div><div class="go">${mainButton('brief', tx.play(level.label))}<button type="button" class="total" id="shop" aria-label="${tx.shop}, ${tx.purse(purse(progress))}">${itemPicture('paint', progress.look.paint, progress.look)}<span>${tx.shop}</span>${svg('star')}<b>${purse(progress)}</b></button></div>`;
 }
 
 // Gambar kecil menjelaskan apa yang dicari dan apa yang dihindari.
@@ -80,6 +84,22 @@ function briefCard() {
   return `<h2>${label} · ${tx.kinds[type]}</h2><ul class="how">${how.map(([pic, text]) => `<li><span class="pics">${pic}</span>${text}</li>`).join('')}</ul>${mainButton('start', tx.start)}<button type="button" id="map">${tx.back}</button>`;
 }
 
+const trying = () => (tried ? { ...progress.look, [shelf]: tried } : progress.look);
+function shopCard() {
+  const look = trying();
+  const shelves = SHELVES.map(s => `<button type="button" data-shelf="${s.id}" aria-pressed="${s.id === shelf}"><span>${itemPicture(s.id, look[s.id], look)}</span>${tx.shelves[s.id]}</button>`).join('');
+  const items = SHELVES.find(s => s.id === shelf).items.map(({ id, price }) => {
+    const mine = owns(progress, id);
+    const worn = progress.look[shelf] === id;
+    const label = `${tx.sayItem[id]}, ${worn ? tx.worn : mine ? tx.mine : tx.price(price)}`;
+    return `<button type="button" data-item="${id}" class="${worn ? 'finished' : ''}" aria-pressed="${look[shelf] === id}" aria-label="${label}"><span>${itemPicture(shelf, id, look)}</span><b>${mine ? '' : `${svg('star')}${price}`}</b></button>`;
+  }).join('');
+  const now = look[shelf];
+  const missing = itemOf(now).price - purse(progress);
+  const action = owns(progress, now) ? '' : `<button type="button" class="main ${missing > 0 ? 'short' : ''}" id="buy">${missing > 0 ? tx.short(missing) : `${tx.buy} ${itemOf(now).price}`}${svg('star')}</button>`;
+  return `<div class="purse"><span class="mini">${svg('puppy')}</span><b class="name">${tx.sayItem[now]}</b><span class="have" role="img" aria-label="${tx.purse(purse(progress))}">${svg('star')}${purse(progress)}</span></div><div class="worlds" role="group" aria-label="${tx.shop}">${shelves}</div><div class="items" role="group" aria-label="${tx.shelves[shelf]}">${items}</div><div class="deal">${action}<button type="button" id="map">${tx.finish}</button></div>`;
+}
+
 function wonCard() {
   const next = chosen + 1 < COUNT ? chosen + 1 : null;
   return `<div class="cup">${art('trophy')}</div><h2>${tx.won}</h2><p>${tx.wonStars(world.coins)}</p>${next != null ? mainButton('next', tx.next(labelOf(next))) : ''}<div class="pair"><button type="button" id="start">${tx.again}</button><button type="button" id="map">${tx.back}</button></div>`;
@@ -87,9 +107,9 @@ function wonCard() {
 
 function showCard() {
   const update = applyUpdate ? `<button type="button" class="update" id="update">${tx.update}</button>` : '';
-  const total = progress.stars ? `<p class="total">${svg('star')}${tx.total(progress.stars)}</p>` : '';
   const make = {
-    menu: () => `${update}${mapCard()}${total}`,
+    menu: () => `${update}${mapCard()}`,
+    shop: shopCard,
     brief: briefCard,
     pause: () => `<h2>${world.level.label} · ${tx.paused}</h2>${mainButton('resume', tx.resume)}<button type="button" id="map">${tx.quit}</button>`,
     won: () => `${update}${wonCard()}`,
@@ -99,8 +119,10 @@ function showCard() {
 
 function setState(next) {
   state = next;
+  if (state !== 'shop' && tried) { tried = null; view.wear(progress.look); }
   const flying = ['fly', 'quiz', 'pause'].includes(state);
   document.body.classList.toggle('flying', flying);
+  document.body.classList.toggle('shopping', state === 'shop');
   $('hud').hidden = !flying;
   showCard();
   fit();
@@ -125,6 +147,32 @@ function showMap() {
   setState('menu');
   view.clear();
   world = idleWorld();
+}
+
+// Barang yang belum dibeli boleh dicoba di pesawat; setelah bengkel ditutup, pesawat kembali memakai barang miliknya.
+function showShop() {
+  setState('shop');
+  say(tx.sayShop);
+}
+function tryOn(id) {
+  tried = id;
+  wear(progress, id);
+  save(PROGRESS_KEY, progress);
+  refreshShop(`[data-item="${id}"]`);
+  say(tx.sayItem[id]);
+}
+function purchase() {
+  if (!buy(progress, tried)) return say(tx.sayShort);
+  save(PROGRESS_KEY, progress);
+  sfx.win();
+  confetti();
+  refreshShop(`[data-item="${tried}"]`);
+  say(tx.sayBought);
+}
+function refreshShop(selector) {
+  view.wear(trying());
+  showCard();
+  $('card').querySelector(selector)?.focus({ preventScroll: true });
 }
 
 const introOf = ({ type, place }) => (type === 'boss' ? tx.sayBossLevel : type === 'fly' ? tx.sayWorld[place] : tx.sayMission[place]);
@@ -172,6 +220,10 @@ $('card').addEventListener('click', e => {
     if (!open(+level)) return say(tx.sayLocked);
     return choose(+level, `[data-level="${level}"]`);
   }
+  if (button.dataset.shelf) { tried = null; shelf = button.dataset.shelf; return refreshShop(`[data-shelf="${shelf}"]`); }
+  if (button.dataset.item) return tryOn(button.dataset.item);
+  if (button.id === 'shop') return showShop();
+  if (button.id === 'buy') return purchase();
   if (button.id === 'brief') return open(chosen) ? brief(chosen) : say(tx.sayLocked);
   if (button.id === 'next') brief(chosen + 1);
   if (button.id === 'start') start();
@@ -234,6 +286,9 @@ function frame(now) {
   if (state === 'fly') {
     moveByKeys(dt);
     for (let left = dt; left > 0.0001 && state === 'fly'; left -= STEP) step(world, Math.min(left, STEP)).forEach(react);
+  } else if (state === 'shop') {
+    world.t += dt;
+    Object.assign(world.player, { x: world.w / 2, y: H * 0.12, tilt: Math.sin(world.t * 1.2) * 0.08 });
   } else if (state === 'menu' || state === 'brief') {
     world.t += dt;
     steer(world, world.w / 2 + Math.sin(world.t * 0.9) * world.w * 0.22, H * 0.2 + Math.sin(world.t * 1.7) * 14);
@@ -325,6 +380,7 @@ hasVoice(); // meminta browser mulai memuat daftar suara
 addVoices(new URL('../voice/', import.meta.url).href);
 showNav();
 await loadSprites();
+await view.wear(progress.look);
 view.fit(true);
 showMap();
 requestAnimationFrame(now => { before = now; frame(now); });

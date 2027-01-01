@@ -35,7 +35,7 @@ main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: colum
 #card .worlds [aria-pressed=true] { background: var(--sun); border-color: #b98d6b; }
 #card .levels [aria-pressed=true] { background: linear-gradient(#4283d6, #2561b5); border-color: #1f57a5; color: #fff; }
 #card .levels .closed { background: var(--row); border-color: var(--edge); color: var(--soft); }
-#card .levels .finished::after { content: '✓'; position: absolute; top: -7px; right: -5px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fffaf0; border-radius: 50%; background: var(--leaf); color: #fff; font-size: 15px; line-height: 1; }
+#card .finished::after { content: '✓'; position: absolute; top: -7px; right: -5px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fffaf0; border-radius: 50%; background: var(--leaf); color: #fff; font-size: 15px; line-height: 1; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pair button { padding: 6px; line-height: 1.15; }
 .pics { display: flex; justify-content: center; align-items: center; gap: 4px; height: 52px; }
@@ -45,9 +45,27 @@ main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: colum
 .skill.open { grid-template-columns: minmax(0, 1fr) auto; border: 0; padding: 0; }
 .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.2; }
 .how li { display: grid; justify-items: center; align-content: start; gap: 4px; }
-.how svg, .total svg { height: 48px; width: auto; }
-.total { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 700; }
-.total svg { height: 28px; }
+.how svg { height: 48px; width: auto; }
+.go { display: grid; gap: 12px; }
+#card .total { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 8px; font-size: 18px; font-weight: 700; }
+.total svg { width: 30px; height: 28px; }
+.purse { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; font-size: 19px; line-height: 1.1; text-align: left; }
+.purse .mini { display: none; }
+.purse .mini svg { display: block; width: 66px; height: 62px; }
+.purse .name { flex: 1; }
+.have { display: flex; align-items: center; gap: 5px; font-family: var(--round); font-size: 22px; font-weight: 700; }
+.have svg { width: 28px; height: 28px; }
+.items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
+#card .items button { position: relative; display: grid; grid-template-rows: 42px 20px; justify-items: center; align-content: center; gap: 2px; min-height: 76px; padding: 4px; background: #dff1fa; border-color: #a9cfe6; }
+#card .items [aria-pressed=true] { background: var(--sun); border-color: #b98d6b; }
+.items span { width: 62px; height: 42px; }
+.items span svg { width: 100%; height: 100%; }
+.items b { display: flex; align-items: center; gap: 3px; font-size: 17px; line-height: 1; }
+.items b svg { width: 18px; height: 18px; }
+.deal { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+#card .deal .main { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 56px; padding: 4px; font-size: 22px; }
+.deal .main svg { width: 26px; height: 26px; }
+#card .deal .short { filter: saturate(.35); }
 .cup { width: 110px; height: 110px; margin: auto; }
 
 .letter { font-family: var(--round); font-weight: 700; color: var(--blue); }
@@ -59,6 +77,8 @@ main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: colum
 
 @media (min-width: 441px) { header { padding-bottom: 14px; } }
 @media (max-width: 440px) { header { padding: 8px 10px 12px; } #stage { border-radius: 20px; border-width: 4px; } }
-@media (max-height: 520px) { header { padding-bottom: 8px; } #card { gap: 8px; padding: 10px; } .worlds span, .levels span { height: 26px; } #card .worlds button, #card .levels button { min-height: 52px; } #card .main { min-height: 52px; } .pics { height: 36px; } .how svg { height: 36px; } .total { display: none; } #card { bottom: 10px; } .cup { width: 64px; height: 64px; } }
+/* Layar pendek: kartu menutupi langit, jadi pesawat yang dihias digambar di dalam kartu. */
+@media (max-height: 760px) { .shopping #card { gap: 9px; padding-block: 10px 12px; } .purse .mini { display: block; } #card .items button { min-height: 62px; grid-template-rows: 32px 18px; } .items span { height: 32px; } .shopping #card .worlds button { min-height: 58px; } .shopping .worlds span { height: 28px; } #card .deal .main { min-height: 52px; } }
+@media (max-height: 520px) { header { padding-bottom: 8px; } #card { gap: 8px; padding: 10px; } .worlds span, .levels span { height: 26px; } #card .worlds button, #card .levels button { min-height: 52px; } #card .main { min-height: 52px; } .pics { height: 36px; } .how svg { height: 36px; } .go { grid-template-columns: 1.5fr 1fr; } .total span, .total svg:first-child { display: none; } .shopping #stage { max-width: 600px; } .purse .mini svg { width: 50px; height: 46px; } .shopping #card { width: min(560px, calc(100% - 24px)); } #card .items { grid-template-columns: repeat(6, 1fr); } #card { bottom: 10px; } .cup { width: 64px; height: 64px; } }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }
-@media (max-width: 360px) { #card { width: calc(100% - 16px); padding: 12px 8px 16px; } .levels { gap: 4px; } }
+@media (max-width: 360px) { #card { width: calc(100% - 16px); padding: 12px 8px 16px; } .levels { gap: 4px; } .shopping #card .worlds button { font-size: 12.5px; } }

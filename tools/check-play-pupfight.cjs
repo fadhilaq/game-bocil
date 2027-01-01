@@ -43,7 +43,7 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
   p.on('request', r => !/^(http:\/\/localhost|data:)/.test(r.url()) && say('EXTERNAL', r.url()));
   const done = {};
   for (let d = 1; d < place; d++) for (let n = 1; n <= 5; n++) done[`${d}-${n}`] = 1;
-  await p.addInitScript(init, [{ lang, speed, level: speed }, done, 8]);
+  await p.addInitScript(init, [{ lang, speed, level: speed }, done, 12]);
   await p.goto(`${srv.url}pupfight/`);
   await p.waitForSelector('#brief');
   await p.waitForTimeout(500);
@@ -90,7 +90,32 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
   await p.screenshot({ path: `${S}${place}-map.png` });
   await p.reload();
   await p.waitForSelector('.total');
-  say('kept after reload', (await p.innerText('.total')).includes(saved.stars) && (last || await p.$eval('.levels [aria-pressed=true]', x => x.innerText.trim()) === `${place + 1}-1`));
+  say('kept after reload', (await p.innerText('.total')).includes(`${saved.stars}`) && (last || await p.$eval('.levels [aria-pressed=true]', x => x.innerText.trim()) === `${place + 1}-1`));
+
+  // Bengkel: barang mahal hanya bisa dicoba; barang yang dibeli tetap ada setelah dibuka lagi.
+  const store = () => p.evaluate(() => JSON.parse(localStorage['pupfight:progress']));
+  await p.evaluate(() => { const o = JSON.parse(localStorage['pupfight:progress']); o.stars = 65; localStorage['pupfight:progress'] = JSON.stringify(o); });
+  await p.reload();
+  await p.click('#shop');
+  await p.click('[data-shelf="engine"]');
+  await p.click('[data-item="trail"]');
+  await p.click('#buy');
+  say('too expensive is refused', (await store()).owned.length === 0 && /belum cukup|Not enough/.test(await p.innerText('#status')));
+  await p.click('[data-shelf="wings"]');
+  await p.click('[data-item="triangle"]');
+  await p.click('#buy');
+  await p.click('[data-shelf="paint"]');
+  await p.click('[data-item="blue"]');
+  await p.click('#buy');
+  await p.click('[data-shelf="goggles"]');
+  await p.click('[data-item="heart"]');
+  await p.screenshot({ path: `${S}${place}-shop.png` });
+  await p.click('#map');
+  const after = await store();
+  say('bought', after.stars === 65 && after.spent === 40 && after.look.wings === 'triangle' && after.look.paint === 'blue' && after.look.goggles === 'pilot');
+  await p.reload();
+  await p.waitForSelector('.total');
+  say('looks kept', (await p.innerText('.total')).includes('25') && (await store()).look.wings === 'triangle');
 
   // Jeda: bisa dilanjutkan atau diakhiri.
   await p.click('#brief');
