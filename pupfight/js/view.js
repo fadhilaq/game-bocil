@@ -5,7 +5,7 @@ import { BANDS, dress, draw, sizeSprites } from './sprites.js';
 // Warna atas dan bawah, lalu pemandangan yang bergeser di bawah pesawat: [gambar, x, y, ukuran].
 const SCENES = {
   sky: { colors: [['#6fc3ee', '#c9ecf7'], ['#62b6ea', '#ffe9c9'], ['#6c7f9f', '#aebdd0'], ['#f59a86', '#ffe3a8'], ['#2c3f7d', '#7d78c0']], clouds: 1, items: [] },
-  ocean: { colors: [['#3fa7d6', '#6fcbe3'], ['#2f9fc4', '#63d0c8'], ['#456f92', '#6b93ab'], ['#3a8fc9', '#f3b58e'], ['#1f4a7f', '#3f7fa8']], clouds: 0.35, items: [['island', 0.14, 60, 1.1], ['island', 0.9, 420, 0.85], ['island', 0.3, 760, 0.7]] },
+  ocean: { colors: [['#3fa7d6', '#6fcbe3'], ['#2f9fc4', '#63d0c8'], ['#4fb7e6', '#a5e4ee'], ['#3a8fc9', '#f3b58e'], ['#1f4a7f', '#3f7fa8']], clouds: 0.35, items: [['island', 0.14, 60, 1.1], ['island', 0.9, 420, 0.85], ['island', 0.3, 760, 0.7]] },
   land: { colors: [['#a5d67c', '#b9e08d'], ['#98cf83', '#bfe39a'], ['#7fb06a', '#98c27d'], ['#c9cf7a', '#e6d98e'], ['#4f8a6b', '#6ea57c']], clouds: 0.35,
     items: [['field', 0.2, 40, 1], ['tree', 0.86, 90, 0.9], ['pond', 0.72, 260, 1], ['tree', 0.1, 230, 1], ['farm', 0.2, 400, 0.9], ['field', 0.84, 500, 1.1], ['tree', 0.5, 470, 0.8], ['tree', 0.08, 600, 0.9], ['field', 0.3, 720, 0.9], ['tree', 0.92, 700, 1]] },
   forest: { clouds: 0, items: Array.from({ length: 26 }, (_, i) => ['tree', (i * 0.381 + 0.06) % 1, i * 31, 0.85 + (i % 3) * 0.15]) },
@@ -68,7 +68,9 @@ export function makeView(canvas) {
 
       for (const o of world.trees) draw(ctx, 'tree-happy', o.x, o.y, { size: Math.min(1, 0.6 + o.age * 1.5) });
       for (const h of world.hazards) hazard(ctx, h);
-      for (const f of world.friends) draw(ctx, `friend-${f.kind}`, f.x, f.y, { size: 0.95, turn: Math.sin(f.age * 1.4) * 0.1 });
+      const hoops = world.friends.filter(f => f.kind === 'hoop');
+      for (const f of hoops) draw(ctx, 'hoop-back', f.x, f.y, hoopLook(f));
+      for (const f of world.friends) if (f.kind !== 'hoop') draw(ctx, `friend-${f.kind}`, f.x, f.y, { size: 0.95, turn: Math.sin(f.age * 1.4) * 0.1 });
       for (const s of world.stars) draw(ctx, 'star', s.x, s.y, { size: 0.72, turn: Math.sin(world.t * 4 + s.x) * 0.2 });
       for (const b of world.bones) type === 'fire' ? draw(ctx, 'drop', b.x, b.y, { size: 0.85 }) : draw(ctx, 'bone', b.x, b.y, { size: 0.8, turn: b.spin });
       for (const e of world.enemies) {
@@ -89,6 +91,8 @@ export function makeView(canvas) {
       draw(ctx, 'puppy', 0, 0, { size: 1, alpha: p.hearts > 0 ? blink : 1 });
       propeller(ctx, 0, -46, world.t);
       ctx.restore();
+      for (const f of hoops) draw(ctx, 'hoop-front', f.x, f.y, hoopLook(f));
+      for (const l of world.letters) letter(ctx, l);
       if (powers.shield) draw(ctx, 'shield', p.x, p.y, { size: 2.15 + Math.sin(world.t * 4) * 0.05, alpha: powers.shield < 3 ? 0.45 + Math.sin(world.t * 10) * 0.25 : 0.85 });
 
       for (const f of puffs) {
@@ -102,11 +106,34 @@ export function makeView(canvas) {
   };
 }
 
+// Ring yang sudah dilewati membesar lalu menghilang.
+const hoopLook = f => { const k = f.passed ? (f.age - f.passed) / 0.6 : 0; return { size: 1 + k * 0.4, alpha: Math.max(0, 1 - k) }; };
+
+export const LETTER_COLORS = ['#dd3b40', '#2b6cc4', '#2f8248', '#b4560f', '#8446c4'];
+function letter(ctx, l) {
+  ctx.save();
+  ctx.translate(l.x, l.y + Math.sin(l.age * 6) * 4);
+  ctx.rotate(Math.sin(l.age * 3) * 0.12);
+  ctx.beginPath();
+  ctx.arc(0, 0, 27, 0, 7);
+  ctx.fillStyle = '#fffaf0';
+  ctx.strokeStyle = LETTER_COLORS[l.n % 5];
+  ctx.lineWidth = 6;
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = LETTER_COLORS[l.n % 5];
+  ctx.font = "700 36px Fredoka, 'Baloo 2', sans-serif";
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(l.letter, 0, 2);
+  ctx.restore();
+}
+
 function hazard(ctx, h) {
   const bolt = boltOf(h);
   if (bolt === 'strike') draw(ctx, 'bolt', h.x, h.y + 20 + BOLT / 2);
-  const turn = h.kind === 'whirlpool' ? h.age * 1.5 : h.kind === 'rock' ? h.age * 0.6 + h.phase : Math.sin(h.age * 5) * (bolt === 'warn' ? 0.08 : 0.03);
-  draw(ctx, bolt === 'warn' ? 'storm-warn' : h.kind, h.x, h.y, { size: h.size, turn });
+  const turn = h.kind === 'banner' ? 0 : h.kind === 'rock' ? h.age * 0.6 + h.phase : Math.sin(h.age * 5) * (bolt === 'warn' ? 0.08 : 0.03);
+  draw(ctx, bolt === 'warn' ? 'storm-warn' : h.kind, h.x, h.y, { size: h.size, turn, flip: h.vx < 0 });
 }
 
 // Ombak kecil, dua lajur bergantian.

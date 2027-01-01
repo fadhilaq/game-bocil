@@ -51,7 +51,7 @@ def hear(x, rate):
 def record(text):
     say = text
     for a, b in SAY[LANG].items():
-        say = re.sub(rf'\b{a}\b', b, say)
+        say = re.sub(rf'\b{a}\b', b, say, flags=re.I)
     if not re.search(r'[.!?]$', say):
         say += '.'
     best = None

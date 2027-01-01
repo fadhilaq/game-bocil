@@ -5,6 +5,7 @@ import { NUMBER_WORDS, SKILLS, STICKERS, inLang, makeChallenge } from '../shared
 import { readBank } from '../ular-tangga/js/bank.js';
 import { TEXT } from '../ular-tangga/js/text.js';
 import { TEXT as PUPFIGHT } from '../pupfight/js/text.js';
+import { WORDS } from '../pupfight/js/words.js';
 import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
 
 const bank = readBank(readFileSync(new URL('../ular-tangga/questions/bank-soal.xlsx', import.meta.url))).anak;
@@ -32,6 +33,7 @@ export function pupfightLines(lang) {
   const tx = PUPFIGHT[lang];
   const spoken = Object.keys(tx).filter(k => /^say/.test(k)).flatMap(k => (typeof tx[k] === 'string' ? tx[k] : Object.values(tx[k])));
   const lines = new Set([tx.tryAgain, ...spoken]);
+  for (const [word] of WORDS[lang]) { lines.add(tx.sayWord(word)); for (const a of word) lines.add(tx.sayLetter(a)); }
   for (const { id } of TOPICS) for (const level of [0, 1]) for (let i = 0; i < 3000; i++) lines.add(makeQuestion({ on: { [id]: true }, level, lang }).prompt);
   const shared = new Set(voiceLines(lang));
   return [...lines].filter(line => !shared.has(line)).sort();

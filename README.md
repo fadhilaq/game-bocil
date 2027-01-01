@@ -5,7 +5,7 @@ Web games for my toddler. Plain HTML, CSS and JavaScript. They can be installed 
 | Game | Folder | About |
 | --- | --- | --- |
 | Ular Tangga Bocil dan Dokter | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, harder timed questions for adults, a team mode, stickers, a leaderboard and a progress report |
-| Pupfight | [`pupfight/`](pupfight/) | A gentle upward-scrolling plane game for ages 3 to 4. A puppy throws bones at animals in planes, boats, tanks and rockets, who turn into clouds and stars to collect. Four worlds (sky, ocean, land, space) of five levels each: collecting flights, a rescue or fire-fighting mission, and a friendly giant. Gifts and a tired plane open a spoken question (numbers, letters, colours, animals, things, shapes). No game over |
+| Pupfight | [`pupfight/`](pupfight/) | A gentle upward-scrolling plane game for ages 3 to 4. A puppy throws bones at animals in planes, boats, tanks and rockets, who turn into clouds and stars to collect. Four worlds (sky, ocean, land, space) of five levels each: collecting flights, a mission (rescue, air show or fire-fighting), and a friendly giant. Gifts and a tired plane open a spoken question (numbers, letters, colours, animals, things, shapes). No game over |
 
 ## Run locally
 
@@ -48,9 +48,11 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 
 ## Pupfight levels
 
-`pupfight/js/levels.js` lists the worlds, which characters and obstacles each one has, and how much to collect per level. `world.js` has the rules, `sprites.js` the pictures and `view.js` the landscapes.
+`pupfight/js/levels.js` lists the worlds, which characters and obstacles each one has, and how much to collect per level. `words.js` has the five-letter words, one per level, whose letters are collected along the way (each needs a picture and recordings). `world.js` has the rules, `sprites.js` the pictures and `view.js` the landscapes.
 
 `shop.js` lists the goggles, paint, wings and engines that stars can buy, with their prices. They only change how the plane looks. To add one, give it a drawing in `sprites.js`, a name under `sayItem` in both languages in `text.js`, and a recording. `pupfight:progress` keeps all stars ever earned in `stars` and the used ones in `spent`.
+
+`backup.js` saves that progress as a small compressed file and reads it back, from **Atur → Simpan kemajuan**. Old files must stay readable: keep `readProgress` accepting every earlier form.
 
 ## Credits
 

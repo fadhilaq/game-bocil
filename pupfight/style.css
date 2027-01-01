@@ -40,6 +40,7 @@ main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: colum
 .pair button { padding: 6px; line-height: 1.15; }
 .pics { display: flex; justify-content: center; align-items: center; gap: 4px; height: 52px; }
 .pics:has(.no + .no) svg { max-width: 44px; }
+.pics:has(.no + .no + .no) svg { max-width: 34px; }
 .no { position: relative; display: grid; }
 .no::after { content: ''; position: absolute; inset: 4px 0; background: linear-gradient(45deg, transparent 46%, var(--red) 46% 54%, transparent 54%); }
 .skill.open { grid-template-columns: minmax(0, 1fr) auto; border: 0; padding: 0; }
@@ -66,7 +67,23 @@ main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: colum
 #card .deal .main { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 56px; padding: 4px; font-size: 22px; }
 .deal .main svg { width: 26px; height: 26px; }
 #card .deal .short { filter: saturate(.35); }
-.cup { width: 110px; height: 110px; margin: auto; }
+.cup { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; }
+.cup svg { width: 30px; height: 30px; }
+#word:not([hidden]) { position: absolute; top: 8px; left: 50%; translate: -50%; display: flex; gap: 4px; pointer-events: none; }
+#word i, .tiles i { display: grid; place-items: center; width: 36px; height: 36px; border: 3px solid #fffaf0; border-radius: 11px; background: #fffaf080; color: #4a2c2070; font: 700 24px/1 var(--round); }
+#word .got { border-color: var(--c); background: var(--cream); color: var(--c); animation: pop .35s; }
+#card .spelled { display: grid; justify-items: center; gap: 8px; padding: 10px 6px; background: #dff1fa; border-color: #a9cfe6; }
+.spelled .pic { display: grid; place-items: center; width: 100px; height: 88px; }
+.spelled .pic svg { width: 100%; height: 100%; }
+.tiles { display: flex; gap: 5px; }
+.tiles i { width: 48px; height: 48px; border-color: var(--c); background: var(--cream); color: var(--c); font-size: 34px; animation: pop .4s calc(var(--i) * .15s) backwards; }
+@keyframes pop { 0% { scale: 0; } 70% { scale: 1.2; } }
+#backup .pair { margin-top: 10px; }
+#backup button, .file { min-height: 52px; }
+.file { position: relative; display: grid; place-items: center; padding: 6px; border: 3px solid #f3dfc9; border-radius: 18px; background: var(--cream); font: 500 1em/1.15 var(--round); text-align: center; cursor: pointer; }
+.file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file:has(:focus-visible) { outline: 4px solid var(--ink); }
+#file-note p { margin: 10px 0 0; }
 
 .letter { font-family: var(--round); font-weight: 700; color: var(--blue); }
 .opt { font-family: var(--round); }
@@ -79,6 +96,6 @@ main { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: colum
 @media (max-width: 440px) { header { padding: 8px 10px 12px; } #stage { border-radius: 20px; border-width: 4px; } }
 /* Layar pendek: kartu menutupi langit, jadi pesawat yang dihias digambar di dalam kartu. */
 @media (max-height: 760px) { .shopping #card { gap: 9px; padding-block: 10px 12px; } .purse .mini { display: block; } #card .items button { min-height: 62px; grid-template-rows: 32px 18px; } .items span { height: 32px; } .shopping #card .worlds button { min-height: 58px; } .shopping .worlds span { height: 28px; } #card .deal .main { min-height: 52px; } }
-@media (max-height: 520px) { header { padding-bottom: 8px; } #card { gap: 8px; padding: 10px; } .worlds span, .levels span { height: 26px; } #card .worlds button, #card .levels button { min-height: 52px; } #card .main { min-height: 52px; } .pics { height: 36px; } .how svg { height: 36px; } .go { grid-template-columns: 1.5fr 1fr; } .total span, .total svg:first-child { display: none; } .shopping #stage { max-width: 600px; } .purse .mini svg { width: 50px; height: 46px; } .shopping #card { width: min(560px, calc(100% - 24px)); } #card .items { grid-template-columns: repeat(6, 1fr); } #card { bottom: 10px; } .cup { width: 64px; height: 64px; } }
-@media (prefers-reduced-motion: reduce) { #bar { transition: none; } }
+@media (max-height: 520px) { header { padding-bottom: 8px; } #card { gap: 8px; padding: 10px; } .worlds span, .levels span { height: 26px; } #card .worlds button, #card .levels button { min-height: 52px; } #card .main { min-height: 52px; } .pics { height: 36px; } .how svg { height: 36px; } .go { grid-template-columns: 1.5fr 1fr; } .total span, .total svg:first-child { display: none; } .shopping #stage { max-width: 600px; } .purse .mini svg { width: 50px; height: 46px; } .shopping #card { width: min(560px, calc(100% - 24px)); } #card .items { grid-template-columns: repeat(6, 1fr); } #card { bottom: 10px; } #card .spelled { grid-template-columns: auto auto; justify-content: center; align-items: center; padding: 4px; } .spelled .pic { width: 46px; height: 42px; } .tiles { gap: 3px; } .tiles i { width: 38px; height: 38px; font-size: 26px; } p.cup { display: none; } .how { font-size: 13px; } #card button { min-height: 48px; } }
+@media (prefers-reduced-motion: reduce) { #bar { transition: none; } #word .got, .tiles i { animation: none; } }
 @media (max-width: 360px) { #card { width: calc(100% - 16px); padding: 12px 8px 16px; } .levels { gap: 4px; } .shopping #card .worlds button { font-size: 12.5px; } }

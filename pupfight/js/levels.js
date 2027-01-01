@@ -1,14 +1,14 @@
 // Dunia dan level. Empat dunia, masing-masing lima level: 1, 2, 4 kumpulkan bintang, 3 misi khusus, 5 lawan raksasa.
-// type: fly (bintang), rescue (selamatkan teman, hanya menghindar), fire (padamkan api), boss (raksasa di akhir).
+// type: fly (bintang), rescue (selamatkan teman, hanya menghindar), show (pertunjukan udara: lewati ring, hanya menghindar), fire (padamkan api), boss (raksasa di akhir).
 export const WORLDS = [
   { id: 'sky', enemies: ['cat', 'monkey', 'frog'], boss: 'boss-sky', mission: 'rescue', hazards: ['storm', 'tornado'], friends: ['rabbit-face', 'panda', 'tiger-face'] },
-  { id: 'ocean', enemies: ['penguin', 'seal', 'crab'], boss: 'boss-ocean', mission: 'rescue', hazards: ['whirlpool', 'storm'], friends: ['cat-face', 'rabbit-face', 'monkey'] },
+  { id: 'ocean', enemies: ['penguin', 'seal', 'crab'], boss: 'boss-ocean', mission: 'show', hazards: ['paraglider', 'parachute', 'banner'], friends: ['hoop'] },
   { id: 'land', enemies: ['tank', 'bunker', 'truck'], boss: 'boss-land', mission: 'fire', hazards: ['smoke'], friends: [] },
   { id: 'space', enemies: ['rocket', 'asteroid', 'ufo'], boss: 'boss-space', mission: 'rescue', hazards: ['rock', 'rock'], friends: ['cat-face', 'panda', 'rabbit-face'] },
 ];
 export const STAGES = 5;
 const GOALS = { 1: 16, 2: 22, 4: 27, 5: 12 };
-const MISSION_GOALS = { rescue: 8, fire: 15 };
+const MISSION_GOALS = { rescue: 8, show: 8, fire: 15 };
 
 // Urutan level 0 sampai 19; labelnya 1-1 sampai 4-5.
 export const COUNT = WORLDS.length * STAGES;

@@ -35,24 +35,28 @@ export const ENEMIES = {
 const HAZARDS = {
   storm: { r: 32, speed: 0.95, sway: 16 },
   tornado: { r: 32, speed: 1.05, sway: 46 },
-  whirlpool: { r: 36, ground: true, sway: 0 },
+  paraglider: { r: 32, speed: 0.75, sway: 0, cross: 0.9 },
+  parachute: { r: 32, speed: 0.9, sway: 34 },
+  banner: { r: 22, speed: 0.7, sway: 0, cross: 1.25, long: 82 },
   smoke: { r: 30, speed: 1, sway: 30 },
   rock: { r: 30, speed: 1.35, sway: 10 },
 };
 
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
-const LISTS = ['bones', 'enemies', 'hazards', 'friends', 'trees', 'stars', 'gifts'];
+const LISTS = ['bones', 'enemies', 'hazards', 'friends', 'trees', 'stars', 'gifts', 'letters'];
+const dodging = world => ['rescue', 'show'].includes(world.level.type);
 
 // got = kemajuan menuju goal; coins = semua bintang yang didapat di level ini.
-export function newWorld({ w = 400, pace = 0, level = 0 } = {}) {
+// word = kata yang hurufnya dikumpulkan di level ini; spelled = berapa huruf yang sudah didapat.
+export function newWorld({ w = 400, pace = 0, level = 0, word = '' } = {}) {
   const info = levelAt(level);
   return {
-    w, pace, level: info, t: 0, got: 0, coins: 0, goal: info.goal,
+    w, pace, level: info, t: 0, got: 0, coins: 0, goal: info.goal, word, spelled: 0,
     player: { x: w / 2, y: H - 120, toX: w / 2, toY: H - 120, tilt: 0, hearts: HEARTS, safe: 2 },
     powers: { triple: 0, shield: 0, magnet: 0 }, lastPower: '',
     ...Object.fromEntries(LISTS.map(k => [k, []])),
-    fireIn: 0.4, enemyIn: 0.5, hazardIn: 1.5, friendIn: 2, giftIn: 8, phase: 'fly', endIn: 0, // phase: fly, boss, party, won
+    fireIn: 0.4, enemyIn: 0.5, hazardIn: 1.5, friendIn: 2, giftIn: 8, letterIn: 3, phase: 'fly', endIn: 0, // phase: fly, boss, party, won
   };
 }
 
@@ -99,14 +103,30 @@ function addEnemy(world, rng) {
   world.enemies.push(e);
 }
 
+// Tempat masuk yang tidak menempel pada `others`, supaya rintangan tidak muncul di dalam ring atau di atas teman.
+function freeX(world, rng, margin, others) {
+  const spot = () => margin + rng() * (world.w - margin * 2);
+  let x = spot();
+  for (let i = 0; i < 12 && others.some(o => o.y < 130 && Math.abs(o.x - x) < 120); i++) x = spot();
+  return x;
+}
+
 function addHazard(world, rng) {
   const kinds = world.level.world.hazards;
   const kind = kinds[Math.floor(rng() * kinds.length)];
-  const { r, speed, sway, ground } = HAZARDS[kind];
+  const { r, speed, sway, cross, long = 0 } = HAZARDS[kind];
   const size = kind === 'rock' ? 0.8 + rng() * 0.45 : 1;
   const margin = r + sway;
-  const baseX = margin + rng() * (world.w - margin * 2);
-  world.hazards.push({ kind, r: r * size, size, sway, x: baseX, baseX, y: -60, vy: ground ? GROUND : speedOf(world) * speed, phase: rng() * 6, age: 0, zapped: false });
+  let baseX = freeX(world, rng, margin, world.friends);
+  let y = -60;
+  let vx = 0;
+  if (cross) { // masuk dari samping
+    const left = rng() < 0.5;
+    vx = (left ? 1 : -1) * speedOf(world) * cross;
+    baseX = left ? -60 - long : world.w + 60 + long;
+    y = 30 + rng() * 170;
+  }
+  world.hazards.push({ kind, r: r * size, size, sway, long, x: baseX, baseX, y, vx, vy: speedOf(world) * speed, phase: rng() * 6, age: 0, zapped: false });
 }
 
 // Kilat selalu didahului peringatan: awan menyala dulu, baru menyambar.
@@ -116,16 +136,23 @@ export function boltOf(h) {
   return at > 1.5 && at < 2.5 ? 'warn' : at >= 2.5 && at < 3.1 ? 'strike' : '';
 }
 
-const touches = (h, p) => near(h, p, h.r + 17) || (boltOf(h) === 'strike' && Math.abs(h.x - p.x) < 24 && p.y > h.y && p.y < h.y + BOLT + 20);
+// Spanduk itu panjang, jadi yang dihitung adalah jarak ke garis tengahnya.
+const touches = (h, p) => near({ x: clamp(p.x, h.x - h.long, h.x + h.long), y: h.y }, p, h.r + 17) || (boltOf(h) === 'strike' && Math.abs(h.x - p.x) < 24 && p.y > h.y && p.y < h.y + BOLT + 20);
 
 function addFriend(world, rng) {
   const kinds = world.level.world.friends;
-  const baseX = 50 + rng() * (world.w - 100);
+  const baseX = freeX(world, rng, 60, world.hazards);
   world.friends.push({ kind: kinds[Math.floor(rng() * kinds.length)], baseX, x: baseX, y: -50, age: 0 });
 }
 
 const addStar = (world, x, y, vx = 0, vy = -60) => world.stars.push({ x: clamp(x, 20, world.w - 20), y, vx, vy });
-const throws = world => world.level.type !== 'rescue';
+const throws = world => !dodging(world);
+
+// Huruf berikutnya masuk dari atas dan memantul ke kiri dan kanan. Hanya satu huruf sekaligus, jadi katanya selalu terbentuk berurutan.
+function addLetter(world, rng) {
+  const v = 105 + world.pace * 30;
+  world.letters.push({ letter: world.word[world.spelled], n: world.spelled, x: 40 + rng() * (world.w - 80), y: -30, vx: rng() < 0.5 ? v : -v, misses: 0, age: 0 });
+}
 
 function addGift(world, rng) {
   const choices = POWERS.filter(p => p !== world.lastPower && (p !== 'heart' || world.player.hearts < HEARTS) && (p !== 'triple' || throws(world)));
@@ -167,6 +194,7 @@ function party(world, events, rng, seconds) {
   for (const e of world.enemies) if (!e.gone) pop(world, e, events, rng);
   for (const h of world.hazards) if (!h.gone) { h.gone = true; events.push({ type: 'pop', kind: h.kind, x: h.x, y: h.y }); }
   for (const g of world.gifts) g.gone = true;
+  for (const f of world.friends) f.gone = true;
 }
 
 function pop(world, e, events, rng, star = true) {
@@ -218,19 +246,22 @@ export function step(world, dt, rng = Math.random) {
 
   if (world.phase === 'fly' || world.phase === 'boss') {
     world.enemyIn -= dt;
-    if (world.enemyIn <= 0 && level.type !== 'rescue') {
+    if (world.enemyIn <= 0 && !dodging(world)) {
       addEnemy(world, rng);
       world.enemyIn = PACE[world.pace].every * (0.8 + rng() * 0.5) * (world.phase === 'boss' ? 2.4 : level.type === 'fire' ? 1.3 : 1);
     }
     world.hazardIn -= dt;
-    if (world.hazardIn <= 0 && (level.type === 'rescue' || level.type === 'fire')) {
+    if (world.hazardIn <= 0 && (dodging(world) || level.type === 'fire')) {
       addHazard(world, rng);
       world.hazardIn = PACE[world.pace].hazard * (0.8 + rng() * 0.5) * (level.type === 'fire' ? 1.7 : 1);
     }
     world.friendIn -= dt;
-    if (world.friendIn <= 0 && level.type === 'rescue') { addFriend(world, rng); world.friendIn = 3.6 + rng() * 1.6; }
+    if (world.friendIn <= 0 && dodging(world)) { addFriend(world, rng); world.friendIn = 3.6 + rng() * 1.6; }
     world.giftIn -= dt;
     if (world.giftIn <= 0 && !world.gifts.length) { addGift(world, rng); world.giftIn = GIFT_EVERY; }
+    // Kalau tujuannya sudah tercapai, huruf yang tersisa datang lebih cepat.
+    world.letterIn = Math.min(world.letterIn - dt, world.got >= world.goal ? 0.4 : 9);
+    if (world.letterIn <= 0 && world.spelled < world.word.length && !world.letters.length) addLetter(world, rng);
   }
 
   for (const e of world.enemies) {
@@ -266,8 +297,9 @@ export function step(world, dt, rng = Math.random) {
   for (const h of world.hazards) {
     h.age += dt;
     h.y += h.vy * dt;
+    h.baseX += h.vx * dt;
     h.x = h.baseX + Math.sin(h.age * 1.3 + h.phase) * h.sway;
-    if (h.y > H + 70) { h.gone = true; continue; }
+    if (h.y > H + 70 || (h.vx && (h.vx > 0 ? h.x - h.long > world.w + 70 : h.x + h.long < -70))) { h.gone = true; continue; }
     if (boltOf(h) === 'strike') { if (!h.zapped && h.y > -20) events.push({ type: 'zap', x: h.x, y: h.y }); h.zapped = true; } else h.zapped = false;
     if (world.phase !== 'party' && p.hearts > 0 && !powers.shield && !p.safe && touches(h, p)) hurt(world, events);
   }
@@ -277,11 +309,12 @@ export function step(world, dt, rng = Math.random) {
   for (const f of world.friends) {
     f.age += dt;
     f.y += 50 * dt;
+    if (f.passed) { if (f.age > f.passed + 0.6) f.gone = true; continue; }
     follow(f, powers.magnet ? 160 : 24);
     f.x = f.baseX + Math.sin(f.age * 1.4) * 18;
     if (f.y > H + 50) f.gone = true;
-    else if (world.phase !== 'party' && p.hearts > 0 && near(f, p, 60)) {
-      f.gone = true;
+    else if (world.phase !== 'party' && p.hearts > 0 && (f.kind === 'hoop' ? Math.abs(f.x - p.x) < 40 && Math.abs(f.y - p.y) < 22 : near(f, p, 60))) {
+      if (f.kind === 'hoop') f.passed = f.age; else f.gone = true;
       world.got += 1;
       world.coins += 1;
       events.push({ type: 'rescue', x: f.x, y: f.y });
@@ -323,9 +356,30 @@ export function step(world, dt, rng = Math.random) {
     }
   }
 
+  for (const l of world.letters) {
+    l.age += dt;
+    // Huruf yang pernah terlewat datang lagi dan mendekat sendiri.
+    if ((l.misses || powers.magnet) && l.y > 60) {
+      const d = Math.hypot(p.x - l.x, p.y - l.y) || 1;
+      l.x += (p.x - l.x) / d * Math.min(d, 170 * dt);
+      l.y += (p.y - l.y) / d * Math.min(d, 170 * dt);
+    } else {
+      l.x += l.vx * dt;
+      l.y += 52 * dt;
+      if ((l.x < 28 && l.vx < 0) || (l.x > world.w - 28 && l.vx > 0)) l.vx *= -1;
+    }
+    if (l.y > H + 30) { l.y = -30; l.misses += 1; }
+    if (world.phase !== 'party' && p.hearts > 0 && near(l, p, 56)) {
+      l.gone = true;
+      world.spelled += 1;
+      world.letterIn = 2.5;
+      events.push({ type: 'letter', letter: l.letter, n: l.n, x: l.x, y: l.y });
+    }
+  }
+
   // Soal yang sedang terbuka diselesaikan dulu; tujuannya diperiksa lagi sesudahnya.
   const asking = events.some(e => e.type === 'gift' || e.type === 'tired');
-  if (world.phase === 'fly' && world.got >= world.goal && !asking) {
+  if (world.phase === 'fly' && world.got >= world.goal && world.spelled >= world.word.length && !asking) {
     if (level.type === 'boss') { addBoss(world); events.push({ type: 'boss' }); } else party(world, events, rng, 3);
   }
   for (const k of LISTS) world[k] = world[k].filter(o => !o.gone);

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COUNT, WORLDS, isOpen, labelOf, levelAt, nextLevel } from '../pupfight/js/levels.js';
 import { SHELVES, buy, itemOf, owns, purse, readShop, wear } from '../pupfight/js/shop.js';
+import { fileName, pack, readProgress, unpack } from '../pupfight/js/backup.js';
+import { WORDS, wordFor } from '../pupfight/js/words.js';
 import { hasSprite, itemPicture } from '../pupfight/js/sprites.js';
 import { ENEMIES, H, HEARTS, POWERS, boltOf, newWorld, step, steer, resize, givePower, giveStars, revive } from '../pupfight/js/world.js';
 import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
@@ -19,7 +21,7 @@ const run = (w, seconds) => { const all = []; for (let t = 0; t < seconds; t += 
 // Memainkan satu level. right = peluang menjawab benar; move menggerakkan pesawat.
 function fly({ seed, pace = 0, level = 0, w = 300, right = 0.6, move }) {
   const rng = dice(seed);
-  const world = newWorld({ w, pace, level });
+  const world = newWorld({ w, pace, level, word: 'GAJAH' });
   let quizzes = 0;
   while (world.phase !== 'won' && world.t < 900) {
     move(world, rng);
@@ -61,9 +63,59 @@ test('levels open one by one, and a parent can open them all', () => {
     done[labelOf(i)] = 1;
   }
   assert.equal(nextLevel(done), 0);
-  assert.deepEqual([2, 7, 12, 17].map(i => levelAt(i).type), ['rescue', 'rescue', 'fire', 'rescue']);
+  assert.deepEqual([2, 7, 12, 17].map(i => levelAt(i).type), ['rescue', 'show', 'fire', 'rescue']);
   for (const world of WORLDS) for (const kind of world.enemies) assert.ok(ENEMIES[kind] && hasSprite(kind), kind);
   for (const world of WORLDS) for (const kind of [world.boss, ...world.hazards, ...world.friends.map(f => `friend-${f}`)]) assert.ok(hasSprite(kind), kind);
+});
+
+test('letters come one at a time, in order, and the level waits for the whole word', () => {
+  const { world } = fly({ seed: 8, level: 0, w: 360, move: wild });
+  assert.equal(world.spelled, 5);
+  const w = Object.assign(quiet(), { word: 'KATAK', got: 99, letterIn: 0 });
+  const events = [];
+  let most = 0;
+  for (let i = 0; i < 60 * 200 && w.phase === 'fly'; i++) { events.push(...step(w, 1 / 60)); most = Math.max(most, w.letters.length); assert.ok(w.letters.every(l => l.x > 0 && l.x < w.w)); }
+  assert.equal(events.filter(e => e.type === 'letter').map(e => e.letter).join(''), 'KATAK');
+  assert.deepEqual([most, w.phase], [1, 'party']);
+});
+
+test('every word has five letters and a picture, and each level has its own word', () => {
+  for (const lang of ['id', 'en']) {
+    assert.equal(new Set(WORDS[lang].map(([word]) => word)).size, COUNT);
+    for (const [word, picture] of WORDS[lang]) assert.ok(/^[A-Z]{5}$/.test(word) && (hasArt(picture) || hasSprite(picture)), word);
+    assert.notEqual(wordFor(3, 0, lang).word, wordFor(3, 1, lang).word);
+  }
+});
+
+test('the air show counts a hoop only when the plane flies through it, and a long banner can be bumped anywhere', () => {
+  const show = () => Object.assign(quiet(), { level: levelAt(7), goal: 8 });
+  const hoop = x => ({ kind: 'hoop', baseX: x, x, y: 400, age: 0 });
+  let w = show();
+  w.friends.push(hoop(w.player.x));
+  assert.equal(run(w, 4).filter(e => e.type === 'rescue').length, 1);
+  w = show();
+  w.friends.push(hoop(w.player.x + 150));
+  assert.equal(run(w, 6).filter(e => e.type === 'rescue').length, 0);
+  w = show();
+  w.player.safe = 0;
+  w.hazards.push({ kind: 'banner', r: 22, size: 1, sway: 0, long: 82, x: 0, baseX: w.player.x - 90, y: w.player.y, vx: 0, vy: 0, phase: 0, age: 0 });
+  assert.equal(run(w, 0.1).filter(e => e.type === 'bump').length, 1);
+});
+
+test('a saved file brings all progress back, and other files change nothing', async () => {
+  const p = readProgress({ stars: 90, spent: 30, flights: 4, done: { '1-1': 2, '1-2': 1, '9-9': 1, '1-3': 'x' }, owned: ['triangle'], look: { wings: 'triangle' } });
+  assert.deepEqual(p.done, { '1-1': 2, '1-2': 1 });
+  const data = await pack(p, new Date('2027-01-02T03:04:05Z'));
+  assert.deepEqual([...new Uint8Array(data).slice(0, 2)], [0x1f, 0x8b], 'compressed');
+  const back = await unpack(data);
+  assert.deepEqual(back.progress, p);
+  assert.equal(back.saved.getUTCFullYear(), 2027);
+  // Ada peramban yang membuka gzip sendiri saat mengunduh; isinya tetap terbaca.
+  const plain = new TextEncoder().encode(JSON.stringify({ game: 'pupfight', version: 1, progress: p })).buffer;
+  assert.deepEqual((await unpack(plain)).progress, p);
+  for (const bad of ['', 'hello', '{}', 'null', '{"game":"ular-tangga","progress":{}}']) assert.equal(await unpack(new TextEncoder().encode(bad).buffer), null, bad);
+  assert.equal(await unpack(data.slice(0, 40)), null, 'cut off');
+  assert.match(fileName(new Date(2027, 0, 2)), /^pupfight-2027-01-02\.save$/);
 });
 
 test('rescue levels have nothing to throw at, and lightning always warns first', () => {

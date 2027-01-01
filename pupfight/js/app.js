@@ -1,5 +1,5 @@
 import { LEVELS, inLang } from '../../shared/js/challenges.js';
-import { art } from '../../shared/js/art.js';
+import { art, hasArt } from '../../shared/js/art.js';
 import { ICONS } from '../../shared/js/icons.js';
 import { segment, navButton, confetti } from '../../shared/js/ui.js';
 import { askQuiz } from '../../shared/js/quiz.js';
@@ -8,9 +8,11 @@ import { watchUpdates, keepData } from '../../pwa.js';
 import { H, HEARTS, newWorld, step, steer, resize, givePower, giveStars, revive, rest } from './world.js';
 import { COUNT, STAGES, WORLDS, isOpen, labelOf, levelAt, nextLevel } from './levels.js';
 import { TOPICS, makeQuestion } from './quiz.js';
-import { SHELVES, buy, itemOf, owns, purse, readShop, wear } from './shop.js';
+import { SHELVES, buy, itemOf, owns, purse, wear } from './shop.js';
+import { fileName, pack, readProgress, saveFile, unpack } from './backup.js';
+import { wordFor } from './words.js';
 import { itemPicture, loadSprites, svg } from './sprites.js';
-import { makeView } from './view.js';
+import { LETTER_COLORS, makeView } from './view.js';
 import { TEXT } from './text.js';
 
 const $ = id => document.getElementById(id);
@@ -33,9 +35,7 @@ const settings = {
   topics: Object.fromEntries(TOPICS.map(t => [t.id, saved.topics?.[t.id] ?? true])),
 };
 if (!Object.values(settings.topics).some(Boolean)) settings.topics.warna = true;
-const progress = { stars: 0, flights: 0, ...load(PROGRESS_KEY) };
-Object.assign(progress, readShop(progress));
-progress.done = { ...progress.done }; // { '1-1': berapa kali selesai }
+const progress = readProgress(load(PROGRESS_KEY)); // done: { '1-1': berapa kali selesai }
 const saveSettings = () => save(SETTINGS_KEY, settings);
 
 let tx = TEXT[settings.lang];
@@ -45,6 +45,7 @@ let world = newWorld({ level: chosen });
 let last = {}; // soal sebelumnya
 let applyUpdate = null;
 let goalPicture = '';
+let spell = null; // { word, picture } di level ini
 let shelf = 'goggles'; // rak bengkel yang terbuka
 let tried = null; // barang yang sedang dilihat; boleh dicoba sebelum dibeli
 const view = makeView($('sky'));
@@ -55,7 +56,7 @@ const mainButton = (id, label) => `<button type="button" class="main" id="${id}"
 
 const open = i => isOpen(i, progress.done, settings.openAll);
 const KIND_PICTURES = { fly: 'star', fire: 'fire', boss: '' };
-const pictureOf = level => (level.type === 'boss' ? level.world.boss : level.type === 'rescue' ? level.world.hazards[0] : KIND_PICTURES[level.type]);
+const pictureOf = level => (level.type === 'boss' ? level.world.boss : level.type === 'rescue' ? level.world.hazards[0] : level.type === 'show' ? 'friend-hoop' : KIND_PICTURES[level.type]);
 
 function mapCard() {
   const level = levelAt(chosen);
@@ -78,6 +79,7 @@ function briefCard() {
   const how = {
     fly: () => [[svg('hand'), tx.howMove], [svg('star'), tx.howStar], gift],
     rescue: () => [[svg(`friend-${w.friends[0]}`), tx.howRescue], [avoid, tx.howAvoid], gift],
+    show: () => [[svg('friend-hoop'), tx.howShow], [avoid, tx.howAvoid], gift],
     fire: () => [[svg('fire'), tx.howFire], [avoid, tx.howAvoid], gift],
     boss: () => [[svg('star'), tx.howStar], [svg(w.boss), tx.howBoss], gift],
   }[type]();
@@ -102,7 +104,9 @@ function shopCard() {
 
 function wonCard() {
   const next = chosen + 1 < COUNT ? chosen + 1 : null;
-  return `<div class="cup">${art('trophy')}</div><h2>${tx.won}</h2><p>${tx.wonStars(world.coins)}</p>${next != null ? mainButton('next', tx.next(labelOf(next))) : ''}<div class="pair"><button type="button" id="start">${tx.again}</button><button type="button" id="map">${tx.back}</button></div>`;
+  const letters = [...spell.word].map((a, i) => `<i style="--c:${LETTER_COLORS[i]};--i:${i}">${a}</i>`).join('');
+  const picture = hasArt(spell.picture) ? art(spell.picture) : svg(spell.picture);
+  return `<h2>${tx.won}</h2><button type="button" class="spelled" id="hear-word" aria-label="${spell.word}. ${tx.hear}"><span class="pic">${picture}</span><span class="tiles">${letters}</span></button><p class="cup">${svg('star')}${tx.wonStars(world.coins)}</p>${next != null ? mainButton('next', tx.next(labelOf(next))) : ''}<div class="pair"><button type="button" id="start">${tx.again}</button><button type="button" id="map">${tx.back}</button></div>`;
 }
 
 function showCard() {
@@ -124,6 +128,7 @@ function setState(next) {
   document.body.classList.toggle('flying', flying);
   document.body.classList.toggle('shopping', state === 'shop');
   $('hud').hidden = !flying;
+  $('word').hidden = !flying;
   showCard();
   fit();
 }
@@ -138,6 +143,12 @@ function showHud() {
   $('stars-got').setAttribute('aria-label', tx.progress(world.got, world.goal));
   $('bar').style.setProperty('--at', Math.min(1, world.got / world.goal));
   $('count').innerHTML = `${goalPicture}${world.got}`;
+}
+
+// Huruf yang belum didapat tampak samar, jadi anak bisa melihat huruf apa yang dicari.
+function showWord() {
+  $('word').innerHTML = [...world.word].map((a, i) => `<i class="${i < world.spelled ? 'got' : ''}" style="--c:${LETTER_COLORS[i]}">${a}</i>`).join('');
+  $('word').setAttribute('aria-label', tx.spelling(world.word, world.spelled));
 }
 
 // ---------- Menu, mulai, jeda ----------
@@ -187,10 +198,12 @@ function brief(i) {
 function start() {
   setState('fly');
   view.clear();
-  world = newWorld({ w: view.fit(), pace: settings.speed, level: chosen });
+  spell = wordFor(chosen, progress.done[labelOf(chosen)] || 0, settings.lang);
+  world = newWorld({ w: view.fit(), pace: settings.speed, level: chosen, word: spell.word });
   const { type, world: w } = world.level;
-  goalPicture = svg(type === 'rescue' ? `friend-${w.friends[0]}` : type === 'fire' ? 'tree-happy' : 'star');
+  goalPicture = svg(w.friends.length && type !== 'fly' && type !== 'boss' ? `friend-${w.friends[0]}` : type === 'fire' ? 'tree-happy' : 'star');
   showHud();
+  showWord();
   keepData();
   $('sky').focus({ preventScroll: true });
 }
@@ -226,6 +239,7 @@ $('card').addEventListener('click', e => {
   if (button.id === 'buy') return purchase();
   if (button.id === 'brief') return open(chosen) ? brief(chosen) : say(tx.sayLocked);
   if (button.id === 'next') brief(chosen + 1);
+  if (button.id === 'hear-word') say(tx.sayWord(spell.word));
   if (button.id === 'start') start();
   if (button.id === 'resume') resume();
   if (button.id === 'map') { if (state === 'won' && chosen + 1 < COUNT) chosen += 1; showMap(); }
@@ -256,7 +270,7 @@ async function ask(power) {
 }
 
 // ---------- Kejadian di langit ----------
-function react({ type, kind, power, x, y }) {
+function react({ type, kind, power, letter, x, y }) {
   if (type === 'pop') { view.puff(x, y, kind === 'boss' ? 2.4 : 1); tone(420, 0, 0.16, 760); }
   if (type === 'hit') tone(300, 0, 0.06, 360);
   if (type === 'star') { tone(880, 0, 0.1); tone(1175, 0.07, 0.16); showHud(); }
@@ -265,6 +279,11 @@ function react({ type, kind, power, x, y }) {
   if (type === 'gift') ask(power);
   if (type === 'rescue') { [523, 659, 880].forEach((f, i) => tone(f, i * 0.08, 0.16)); showHud(); }
   if (type === 'out') { view.puff(x, y, 0.8); tone(700, 0, 0.25, 300); tone(880, 0.15, 0.16); showHud(); }
+  if (type === 'letter') {
+    (world.spelled === world.word.length ? [659, 784, 988, 1319] : [659, 988]).forEach((f, i) => tone(f, i * 0.09, 0.16));
+    showWord();
+    say(tx.sayLetter(letter), { queue: true });
+  }
   if (type === 'zap') tone(180, 0, 0.3, 70);
   if (type === 'boss') say(tx.sayBoss[world.level.place], { queue: true });
   if (type === 'won') {
@@ -275,7 +294,7 @@ function react({ type, kind, power, x, y }) {
     setState('won');
     sfx.win();
     confetti();
-    say(chosen === COUNT - 1 ? tx.sayAllDone : tx.sayWon[world.level.type]);
+    say([chosen === COUNT - 1 ? tx.sayAllDone : tx.sayWon[world.level.type], tx.sayWord(spell.word)]);
   }
 }
 
@@ -335,12 +354,47 @@ function showSettings() {
     <fieldset><legend>${tx.speed}</legend>${segment('speed', tx.speeds.map((label, i) => [i, label]), settings.speed)}</fieldset>
     <fieldset><legend>${tx.level}</legend>${segment('level', LEVELS[settings.lang].slice(0, 2).map((label, i) => [i, label]), settings.level)}</fieldset>
     <label class="skill open"><span><b>${tx.openAll}</b><p>${tx.openHint}</p></span><input type="checkbox" class="switch" id="open-all" ${settings.openAll ? 'checked' : ''}></label>
+    <section id="backup"><h3>${tx.backup}</h3><p>${tx.backupHint}</p><div class="pair"><button type="button" id="save-file">${tx.saveFile}</button><label class="file">${tx.openFile}<input type="file" id="open-file" aria-label="${tx.openFile}"></label></div><div id="file-note" role="status"></div></section>
     <section><h3>${tx.topics}</h3><p class="note" id="topic-note" role="status"></p><div class="skills">${TOPICS.map(t => `
       <label class="skill"><span class="pic ${t.letter ? 'letter' : ''}">${t.letter || art(t.art)}</span><b>${inLang(t.name, settings.lang)}</b><input type="checkbox" class="switch" data-topic="${t.id}" ${settings.topics[t.id] ? 'checked' : ''}></label>`).join('')}</div></section>`;
 }
+
+// ---------- Simpan kemajuan ke berkas ----------
+let waiting = null; // isi berkas yang menunggu persetujuan
+const sumOf = p => tx.sum(Object.keys(p.done).length, purse(p), p.owned.length);
+async function exportFile() {
+  const name = fileName();
+  if (await saveFile(await pack(progress), name)) $('file-note').innerHTML = `<p>${tx.fileSaved(name)}</p>`;
+}
+async function importFile(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  waiting = await unpack(await file.arrayBuffer());
+  const date = waiting?.saved?.toLocaleDateString(settings.lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('file-note').innerHTML = waiting
+    ? `<p><b>${tx.inFile(date)}:</b> ${sumOf(waiting.progress)}</p><p><b>${tx.inGame}:</b> ${sumOf(progress)}</p><p>${tx.replace}</p><div class="pair"><button type="button" id="use-file">${tx.useFile}</button><button type="button" id="cancel-file">${tx.cancel}</button></div>`
+    : `<p class="note">${tx.fileBad}</p>`;
+  $('file-note').scrollIntoView({ block: 'nearest' });
+}
+function applyFile() {
+  Object.assign(progress, waiting.progress);
+  waiting = null;
+  save(PROGRESS_KEY, progress);
+  chosen = nextLevel(progress.done);
+  view.wear(progress.look);
+  showMap();
+  $('file-note').innerHTML = `<p>${tx.fileLoaded}</p>`;
+}
 $('open-settings').addEventListener('click', () => { showSettings(); $('settings').showModal(); });
-$('settings').addEventListener('click', e => { if (e.target.id === 'close-settings') $('settings').close(); });
+$('settings').addEventListener('click', ({ target: { id } }) => {
+  if (id === 'close-settings') $('settings').close();
+  if (id === 'save-file') exportFile();
+  if (id === 'use-file') applyFile();
+  if (id === 'cancel-file') { waiting = null; $('file-note').innerHTML = ''; }
+});
 $('settings').addEventListener('change', ({ target }) => {
+  if (target.id === 'open-file') return importFile(target);
   const { topic } = target.dataset;
   if (target.id === 'open-all') { settings.openAll = target.checked; if (!open(chosen)) chosen = nextLevel(progress.done); showMap(); } else if (topic) {
     settings.topics[topic] = target.checked;

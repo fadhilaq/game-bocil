@@ -31,7 +31,7 @@ const init = ([settings, done, fast]) => {
   }
 };
 
-const look = () => ({ quiz: document.querySelector('#challenge').open, won: Boolean(document.querySelector('.cup')), said: document.querySelector('#status').textContent, got: parseInt(document.querySelector('#count').textContent, 10) });
+const look = () => ({ quiz: document.querySelector('#challenge').open, won: Boolean(document.querySelector('.spelled')), said: document.querySelector('#status').textContent, got: parseInt(document.querySelector('#count').textContent, 10) });
 const answer = () => { const o = [...document.querySelectorAll('.opt:not(:disabled)')]; o[Math.floor(Math.random() * o.length)]?.click(); };
 
 async function play(browser, srv, { place, lang, w, h, speed }) {
@@ -79,7 +79,8 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
     }
     say(`${place}-${n}`, won);
     if (!won) return;
-    if (n === 1) { await p.waitForTimeout(100); await p.screenshot({ path: `${S}${place}-won.png` }); }
+    if (await p.$$eval('#word .got', x => x.length) !== 5) say('word not finished false');
+    if (n === 1) { await p.waitForTimeout(1500); await p.screenshot({ path: `${S}${place}-won.png` }); }
     if (n < 5) await p.click('#next');
   }
   const last = place === 4;
@@ -116,6 +117,27 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
   await p.reload();
   await p.waitForSelector('.total');
   say('looks kept', (await p.innerText('.total')).includes('25') && (await store()).look.wings === 'triangle');
+
+  // Kemajuan disimpan ke berkas, data browser dihapus, lalu berkasnya dibuka lagi.
+  await p.click('#open-settings');
+  const [download] = await Promise.all([p.waitForEvent('download'), p.click('#save-file')]);
+  const file = `${S}${place}-${download.suggestedFilename()}`;
+  await download.saveAs(file);
+  await p.evaluate(() => { localStorage.removeItem('pupfight:progress'); });
+  await p.reload();
+  await p.waitForSelector('.total');
+  say('empty after clearing', (await p.innerText('.total')).trim().endsWith('0') && !(await p.$('.finished')));
+  await p.click('#open-settings');
+  await p.setInputFiles('#open-file', { name: 'salah.save', mimeType: 'text/plain', buffer: Buffer.from('bukan simpanan') });
+  await p.waitForSelector('#file-note .note');
+  await p.setInputFiles('#open-file', file);
+  await p.waitForSelector('#use-file');
+  await p.waitForTimeout(100);
+  await p.screenshot({ path: `${S}${place}-file.png` });
+  await p.click('#use-file');
+  const loaded = await store();
+  say('progress back from the file', JSON.stringify(Object.entries(loaded).sort()) === JSON.stringify(Object.entries(after).sort()), download.suggestedFilename());
+  await p.click('#close-settings');
 
   // Jeda: bisa dilanjutkan atau diakhiri.
   await p.click('#brief');
