@@ -24,6 +24,8 @@ Requires Node.js 22 or newer.
 node --test
 ```
 
+With Playwright installed, `node tools/check-play.cjs` plays full games in a browser, `node tools/check-offline.cjs` tests offline use and updates, and `node tools/check-live.mjs` compares the published site with this copy.
+
 ## Publish a change
 
 After changing any file, refresh the file list that makes offline play and updates work:
