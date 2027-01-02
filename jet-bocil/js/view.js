@@ -5,7 +5,7 @@ import { CHAIN, makeBlasts } from './blast.js';
 import { nozzlesOf } from './camo.js';
 import { JETS } from './jets.js';
 import { dress, draw, sizeSprites } from './sprites.js';
-import { LOOP, SKIES, loadPhoto, makeTerrain } from './terrain.js';
+import { LOOP, SKIES, loadPhoto, makeTiles } from './terrain.js';
 import { ENEMIES, SIZES, sizeOf } from './world.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,7 +21,7 @@ const METER = { back: '#12161c', edge: '#8d9bab', fill: '#ff8a1f' };
 const aim = (x, y, p) => Math.atan2(x - p.x, p.y - y);
 
 export function makeView(canvas) {
-  let ground = {}; // { place, tile }
+  let ground = {}; // { place, tiles }
   const stage = makeStage(canvas, scale => { ground = {}; sizeSprites(scale); });
   const { ctx } = stage;
   const blasts = makeBlasts();
@@ -65,11 +65,12 @@ export function makeView(canvas) {
       blasts.step(dt);
       const [sx, sy] = blasts.offset();
       if (ground.place !== place) loadPhoto(place, () => { ground = {}; });
-      if (ground.place !== place) ground = { place, tile: makeTerrain(place, w, scale) };
+      if (ground.place !== place) ground = { place, tiles: makeTiles(place, w, scale) };
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       // Medannya sedikit lebih lebar daripada layar, jadi guncangan tidak memperlihatkan tepinya.
       const top = moved % LOOP;
-      for (const y of [top - LOOP, top]) if (y < H + 8) ctx.drawImage(ground.tile, -8 + sx, y - 8 + sy, w + 16, LOOP + 1);
+      const turn = Math.floor(moved / LOOP);
+      for (const [y, n] of [[top - LOOP, turn + 1], [top, turn]]) if (y < H + 8) ctx.drawImage(ground.tiles[n % ground.tiles.length], -8 + sx, y - 8 + sy, w + 16, LOOP + 1);
       ctx.translate(sx, sy);
       blasts.ground(ctx);
 

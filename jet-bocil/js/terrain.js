@@ -41,17 +41,24 @@ export const SKIES = {
 
 // Medan dari gambar jadi di img/: persegi, dan tepi atas dan bawahnya bersambung. dark = seberapa gelap dibuat, supaya jet dan peluru tetap jelas.
 // Layar sempit hanya memperlihatkan bagian tengahnya; batu di tepinya dihindari kapal dan tank lewat `lane` di levels.js.
-// sides = di layar sempit kedua sisi gambar didekatkan, supaya isi tepinya tetap terlihat. file = memakai gambar tempat lain.
+// sides = di layar sempit kedua sisi gambar didekatkan, supaya isi tepinya tetap terlihat.
+// files = nama gambarnya kalau bukan nama tempatnya; kalau lebih dari satu, dipakai bergantian (gambar pertama ada di atas gambar kedua).
 // Tempat yang belum punya gambar digambar oleh DETAILS di bawah.
-export const PHOTOS = { hills: { dark: 0.08 }, desert: { dark: 0.24 }, sea: { dark: 0 }, squall: { dark: 0.34, file: 'deep' }, deep: { dark: 0.08 }, stars: { dark: 0, sides: true } };
+export const PHOTOS = {
+  hills: { dark: 0.06 }, clouds: { dark: 0.5, files: ['clouds', 'clouds-2'] }, storm: { dark: 0 }, canyon: { dark: 0.24 }, sunset: { dark: 0.16 },
+  desert: { dark: 0.2 }, sea: { dark: 0 }, squall: { dark: 0.34, files: ['deep'] }, deep: { dark: 0.08 }, stars: { dark: 0, sides: true },
+};
+export const filesOf = place => PHOTOS[place]?.files || [place];
 const photos = {};
-// Gambar dimuat saat tempatnya pertama kali dibuka; done dipanggil setelah siap. Sebelum itu, atau kalau gagal, dipakai medan gambaran.
+// Gambar dimuat saat tempatnya pertama kali dibuka; done dipanggil setelah semuanya siap. Sebelum itu, atau kalau gagal, dipakai medan gambaran.
 export function loadPhoto(place, done) {
   if (!(place in PHOTOS) || photos[place]) return;
-  const img = photos[place] = new Image();
-  img.src = new URL(`../img/${PHOTOS[place].file || place}.webp`, import.meta.url).href;
-  img.decode().then(() => { img.ready = true; done(); }, () => {});
+  const images = photos[place] = filesOf(place).map(file => { const img = new Image(); img.src = new URL(`../img/${file}.webp`, import.meta.url).href; return img; });
+  Promise.all(images.map(img => img.decode())).then(() => { images.ready = true; done(); }, () => {});
 }
+// Semua ubin medan sebuah tempat; biasanya satu, dan dipakai bergantian kalau lebih.
+export const makeTiles = (place, w, scale) => (photos[place]?.ready ? photos[place] : [null]).map(img => makeTerrain(place, w, scale, img));
+
 function photoTile(ctx, img, w, { dark, sides }) {
   const k = img.width / Math.max(LOOP, w); // piksel gambar untuk setiap satuan dunia
   const tall = LOOP / Math.max(LOOP, w) * img.height;
@@ -77,7 +84,7 @@ function photoTile(ctx, img, w, { dark, sides }) {
   ctx.fillRect(0, 0, w, LOOP);
 }
 
-export function makeTerrain(place, w, scale) {
+function makeTerrain(place, w, scale, img) {
   const tile = document.createElement('canvas');
   tile.width = Math.ceil(w * scale);
   tile.height = Math.ceil(LOOP * scale);
@@ -85,7 +92,7 @@ export function makeTerrain(place, w, scale) {
   const rng = dice(place.length * 7919 + place.charCodeAt(0));
   const { base, spots } = GROUNDS[place];
   ctx.scale(tile.width / w, tile.height / LOOP);
-  if (photos[place]?.ready) { photoTile(ctx, photos[place], w, PHOTOS[place]); return tile; }
+  if (img) { photoTile(ctx, img, w, PHOTOS[place]); return tile; }
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, LOOP);
   // Digambar tiga kali supaya tepi atas dan bawahnya bersambung.

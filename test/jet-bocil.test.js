@@ -11,7 +11,7 @@ import { JETS, PAINTS, WEAPONS } from '../jet-bocil/js/jets.js';
 import { JET_PHOTOS } from '../jet-bocil/js/camo.js';
 import { UNITS, hasSprite, itemPicture, svg } from '../jet-bocil/js/sprites.js';
 import { MACHINES } from '../jet-bocil/js/machines.js';
-import { PHOTOS, SKIES } from '../jet-bocil/js/terrain.js';
+import { PHOTOS, SKIES, filesOf } from '../jet-bocil/js/terrain.js';
 import { TEXT } from '../jet-bocil/js/text.js';
 import { WORDS } from '../jet-bocil/js/words.js';
 import { POWERS, giveStars, collect, newWorld, revive, step, steer, usePower } from '../shared/js/flight/world.js';
@@ -99,7 +99,7 @@ test('each boss fights in its own way, and the one on the ground cannot be bumpe
 test('every painted ground belongs to a place and is small enough for a phone', () => {
   for (const place of Object.keys(PHOTOS)) {
     assert.ok(SKIES[place], place);
-    assert.ok(readFileSync(new URL(`../jet-bocil/img/${PHOTOS[place].file || place}.webp`, import.meta.url)).length < 300000, place);
+    for (const file of filesOf(place)) assert.ok(readFileSync(new URL(`../jet-bocil/img/${file}.webp`, import.meta.url)).length < 300000, file);
   }
 });
 
