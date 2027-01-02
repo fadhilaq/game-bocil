@@ -6,6 +6,7 @@ Web games for my toddler. Plain HTML, CSS and JavaScript. They can be installed 
 | --- | --- | --- |
 | Ular Tangga Bocil dan Dokter | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, harder timed questions for adults, a team mode, stickers, a leaderboard and a progress report |
 | Pupfight | [`pupfight/`](pupfight/) | A gentle upward-scrolling plane game for ages 3 to 4. A puppy throws bones at animals in planes, boats, tanks and rockets, who turn into clouds and stars to collect. Four worlds (sky, ocean, land, space) of five levels each: collecting flights, a mission (rescue, air show or fire-fighting), and a friendly giant. Gifts and a tired plane open a spoken question (numbers, letters, colours, animals, things, shapes). No game over |
+| Jet Bocil | [`jet-bocil/`](jet-bocil/) | A darker, metallic jet fighter game for ages 3 to 4, built on the same rules as Pupfight. Guns and homing missiles against machines only: drones, jets, helicopters, tanks and warships, with big machines along the way and a flying fortress at the end. One world of five levels (hills, desert, a number rescue in a storm, sea, enemy base). Stars buy jets, camouflage and weapon looks. Fewer and quicker questions, and no game over |
 
 ## Run locally
 
@@ -25,7 +26,7 @@ Requires Node.js 22 or newer.
 node --test
 ```
 
-With Playwright installed, `node tools/check-play.cjs` plays full games of Ular Tangga in a browser, `node tools/check-play-pupfight.cjs` plays every level of Pupfight, `node tools/check-offline.cjs` tests offline use and updates, and `node tools/check-live.mjs` compares the published site with this copy.
+With Playwright installed, `node tools/check-play.cjs` plays full games of Ular Tangga in a browser, `node tools/check-play-pupfight.cjs` plays every level of Pupfight, `node tools/check-play-jet.cjs` plays every level of Jet Bocil, `node tools/check-offline.cjs` tests offline use and updates, and `node tools/check-live.mjs` compares the published site with this copy.
 
 ## Publish a change
 
@@ -46,23 +47,45 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 3. Load `shared/style.css` before the game's own, and use the modules in `shared/js/` (pictures, questions, question box, sound).
 4. Use relative links, and prefix `localStorage` keys with the folder name (such as `ular-tangga:settings`), because all the games share one origin.
 
-## Pupfight levels
+## Flight games
 
-`pupfight/js/levels.js` lists the worlds, which characters and obstacles each one has, and how much to collect per level. `words.js` has the five-letter words, one per level, whose letters are collected along the way (each needs a picture and recordings). Rescue missions use a run of numbers instead of a word. `world.js` has the rules (enemy shots and beams, bubbles, little bosses, the power-ups kept in the bag), `sprites.js` the pictures and `view.js` the landscapes.
+Pupfight and Jet Bocil share one engine in `shared/js/flight/`, with the page layout in `shared/flight.css`. Each game only keeps what makes it different: worlds, enemies, pictures, texts, sounds and prices.
+
+| File in `shared/js/flight/` | What it has |
+| --- | --- |
+| `app.js` | The whole flow: map, workshop, flight, questions, settings, save file. A game calls `startFlight` with its own parts; the list is above that function |
+| `world.js` | The rules: enemy shots and beams, bubbles, little bosses, power-ups, missiles. `makeRules` takes a game's enemies and strengths |
+| `levels.js` | Level order, goals and locks (`makeLevels`), and which word a level spells |
+| `quiz.js` | The questions. `most` limits the number of answers |
+| `shop.js`, `backup.js` | Buying with stars, and the save file. Each game has its own file and `localStorage` keys |
+| `text.js` | Texts that are the same in every flight game |
+| `paint.js`, `sheets.js` | Canvas helpers, and SVG pictures prepared for the canvas |
+
+A change there affects both games, so run both play checks.
+
+### Pupfight
+
+`pupfight/js/levels.js` lists the worlds, and which characters and obstacles each one has. `world.js` has the strength of every enemy. `words.js` has the five-letter words, one per level, whose letters are collected along the way (each needs a picture and recordings). Rescue missions use a run of numbers instead of a word. `sprites.js` has the pictures and `view.js` the landscapes.
 
 `shop.js` lists the goggles, paint, wings and engines that stars can buy, with their prices. They only change how the plane looks. To add one, give it a drawing in `sprites.js`, a name under `sayItem` in both languages in `text.js`, and a recording. `pupfight:progress` keeps all stars ever earned in `stars` and the used ones in `spent`.
 
-`backup.js` saves that progress as a small compressed file and reads it back, from **Atur → Simpan kemajuan**. Old files must stay readable: keep `readProgress` accepting every earlier form.
+### Jet Bocil
+
+`jet-bocil/js/levels.js` has the world; `stages` gives each level its own place, enemies and big machines. To add a world, add it there, a place in `terrain.js`, and its texts. `world.js` has the strengths and how often questions come. `jets.js` draws the player's jets, camouflage and weapons, `machines.js` the enemies, and `blast.js` the explosions. Explosions grow and fade softly, are at least half a second apart in a chain, and never light up the whole screen; keep it that way. `jet-bocil:progress` has the same form as Pupfight's.
+
+### Save files
+
+**Atur → Simpan kemajuan** saves the progress as a small compressed file and reads it back. A file only opens in the game that made it. Old files must stay readable: keep `readProgress` accepting every earlier form.
 
 ## Credits
 
-The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The site logo and the game icon were supplied by the repository owner. The planes, clouds and gifts in Pupfight, and its icon, were drawn for this project. The pictures in `shared/js/art.js` are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
+The fonts are [Baloo 2](https://github.com/EkType/Baloo2) and [Fredoka](https://github.com/hafontia/Fredoka-One), SIL Open Font License. The scenery and player portraits were drawn for this project. The site logo and the game icon were supplied by the repository owner. The planes, clouds and gifts in Pupfight, the machines and explosions in Jet Bocil, and both icons were drawn for this project. The pictures in `shared/js/art.js` are from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence.
 
-The recorded voices in `ular-tangga/voice/` and `pupfight/voice/` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl). The Indonesian recordings are for non-commercial use only (CC BY-NC-SA 4.0), see `ular-tangga/voice/LICENSE.txt`.
+The recorded voices in `ular-tangga/voice/`, `pupfight/voice/` and `jet-bocil/voice/` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl). The Indonesian recordings are for non-commercial use only (CC BY-NC-SA 4.0), see `ular-tangga/voice/LICENSE.txt`.
 
 ## Voice recordings
 
-Every fixed sentence has a recording. Pupfight also uses the ones of Ular Tangga Bocil dan Dokter, and `pupfight/voice/` has only its extra sentences. After changing or adding a sentence, run `tools/make-voice.py` again (the instructions are at the top of that file), then `node tools/build-sw.mjs`. A sentence without a recording is read by the device's own voice.
+Every fixed sentence has a recording. Pupfight also uses the ones of Ular Tangga Bocil dan Dokter, and `pupfight/voice/` has only its extra sentences. Jet Bocil uses both, and `jet-bocil/voice/` has only what is new. After changing or adding a sentence, run `tools/make-voice.py` again (the instructions are at the top of that file), then `node tools/build-sw.mjs`. A sentence without a recording is read by the device's own voice.
 
 ## Question bank
 

@@ -7,9 +7,9 @@ import { segment, navButton, confetti } from '../ui.js';
 import { askQuiz } from '../quiz.js';
 import { speak, setSound, setMusic, setLang, addVoices, sfx, hasVoice } from '../sound.js';
 import { watchUpdates, keepData } from '../../../pwa.js';
-import { H, HEARTS, POWERS, POWER_TIME, canUse, collect, newWorld, step, steer, resize, giveStars, revive, rest, usePower } from './world.js';
+import { H, POWERS, POWER_TIME, canUse, collect, newWorld, step, steer, resize, giveStars, revive, rest, usePower } from './world.js';
 import { wordFor } from './levels.js';
-import { TOPICS, makeQuestion } from './questions.js';
+import { TOPICS, makeQuestion } from './quiz.js';
 import { purse } from './shop.js';
 import { saveFile } from './backup.js';
 import { LETTER_COLORS } from './paint.js';
@@ -73,7 +73,7 @@ export async function startFlight(game) {
   function mapCard() {
     const level = levelAt(chosen);
     const first = chosen - level.stage + 1;
-    const worlds = WORLDS.map((w, i) => `<button type="button" data-world="${i}" aria-pressed="${w === level.world}"><span>${svg(w.enemies[0])}</span>${tx.worlds[w.id]}</button>`).join('');
+    const worlds = WORLDS.map((w, i) => `<button type="button" data-world="${i}" aria-pressed="${w === level.world}"><span>${svg(levelAt(i * STAGES).enemies[0])}</span>${tx.worlds[w.id]}</button>`).join('');
     const levels = Array.from({ length: STAGES }, (_, n) => {
       const l = levelAt(first + n);
       const done = progress.done[l.label];
@@ -151,7 +151,7 @@ export async function startFlight(game) {
     const { hearts } = world.player;
     if ($('hearts').dataset.n !== `${hearts}`) {
       $('hearts').dataset.n = hearts;
-      $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => svg('heart').replace('class="pic"', `class="${i < hearts ? '' : 'gone'}"`)).join('');
+      $('hearts').innerHTML = Array.from({ length: rules.hearts }, (_, i) => svg('heart').replace('class="pic"', `class="${i < hearts ? '' : 'gone'}"`)).join('');
     }
     $('hearts').setAttribute('aria-label', tx.hearts(hearts));
     $('stars-got').setAttribute('aria-label', tx.progress(world.got, world.goal));

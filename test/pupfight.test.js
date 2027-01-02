@@ -10,7 +10,7 @@ import { wordFor } from '../shared/js/flight/levels.js';
 import { hasSprite, itemPicture } from '../pupfight/js/sprites.js';
 import { ENEMIES, newWorld } from '../pupfight/js/world.js';
 import { BAG, H, HEARTS, POWERS, beamOf, boltOf, canUse, collect, needed, step, steer, resize, giveStars, revive, usePower } from '../shared/js/flight/world.js';
-import { TOPICS, makeQuestion } from '../shared/js/flight/questions.js';
+import { TOPICS, makeQuestion } from '../shared/js/flight/quiz.js';
 import { TEXT } from '../pupfight/js/text.js';
 import { pupfightLines, voiceLines } from '../tools/voice-lines.mjs';
 import { hasArt } from '../shared/js/art.js';

@@ -3,36 +3,8 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const { serve } = require('./serve.cjs');
+const { init, look, answer } = require('./fly.cjs');
 const S = (process.argv[2] || require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'bocil-'))) + '/';
-
-// Waktu dipercepat: dunia dihitung beberapa kali untuk setiap layar, tetapi hanya digambar sekali.
-// Suara perangkat dicatat; semestinya tidak pernah dipakai.
-const init = ([settings, done, fast]) => {
-  const raf = window.requestAnimationFrame.bind(window);
-  let count = 0;
-  window.requestAnimationFrame = f => {
-    count += 1;
-    const now = count * 1000 / 60;
-    return count % fast ? queueMicrotask(() => f(now)) : raf(() => f(now));
-  };
-  for (const name of ['drawImage', 'fillRect', 'fill', 'stroke']) {
-    const real = CanvasRenderingContext2D.prototype[name];
-    CanvasRenderingContext2D.prototype[name] = function (...x) { if (this.canvas.id !== 'sky' || count % fast === 0) real.apply(this, x); };
-  }
-  const later = window.setTimeout;
-  window.setTimeout = (f, ms, ...a) => later(f, ms / 5, ...a);
-  window.__device = [];
-  speechSynthesis.getVoices = () => [{ lang: 'id-ID', name: 'x' }];
-  speechSynthesis.speak = u => { window.__device.push(u.text); later(() => u.onend?.(), 5); };
-  Object.defineProperty(SpeechSynthesisUtterance.prototype, 'voice', { set() {}, get() { return null; } });
-  if (!localStorage['pupfight:settings']) {
-    localStorage['pupfight:settings'] = JSON.stringify(settings);
-    localStorage['pupfight:progress'] = JSON.stringify({ stars: 0, flights: 0, done });
-  }
-};
-
-const look = () => ({ quiz: document.querySelector('#challenge').open, won: Boolean(document.querySelector('.spelled')), said: document.querySelector('#status').textContent, got: parseInt(document.querySelector('#count').textContent, 10), ready: document.querySelectorAll('#powers .ready').length });
-const answer = () => { const o = [...document.querySelectorAll('.opt:not(:disabled)')]; o[Math.floor(Math.random() * o.length)]?.click(); };
 
 async function play(browser, srv, { place, lang, w, h, speed, first, last: until }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 2 : 1 });
@@ -44,7 +16,7 @@ async function play(browser, srv, { place, lang, w, h, speed, first, last: until
   const done = {};
   for (let n = 1; n < first; n++) done[`${place}-${n}`] = 1;
   for (let d = 1; d < place; d++) for (let n = 1; n <= 5; n++) done[`${d}-${n}`] = 1;
-  await p.addInitScript(init, [{ lang, speed, level: speed }, done, 20]);
+  await p.addInitScript(init, ['pupfight', { lang, speed, level: speed }, { done }, 20]);
   await p.goto(`${srv.url}pupfight/`);
   await p.waitForSelector('#brief');
   await p.waitForTimeout(500);

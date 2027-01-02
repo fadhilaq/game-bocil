@@ -149,6 +149,50 @@ export function tone(freq, at = 0, length = 0.15, to = freq) {
   } catch { /* tanpa bunyi pun permainan tetap jalan */ }
 }
 
+// Ledakan: desis yang makin berat, ditambah dentuman rendah. size 0,5 = kecil, 1 = biasa, 3 = raksasa.
+// Semuanya lewat pembatas, jadi beberapa ledakan bersamaan tidak pecah. Selama ada ucapan, bunyinya lebih pelan.
+let hiss;
+let limiter;
+export function boom(size = 1, at = 0) {
+  if (!on) return;
+  try {
+    openAudio();
+    const start = audio.currentTime + at;
+    const length = 0.45 + size * 0.4;
+    const loud = Math.min(0.9, 0.3 + size * 0.2) * (current ? 0.4 : 1);
+    if (!hiss) {
+      hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+      const data = hiss.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      limiter = audio.createDynamicsCompressor();
+      limiter.connect(audio.destination);
+    }
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const fade = audio.createGain();
+    source.buffer = hiss;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900 / Math.sqrt(size), start);
+    filter.frequency.exponentialRampToValueAtTime(70, start + length);
+    fade.gain.setValueAtTime(0.001, start);
+    fade.gain.linearRampToValueAtTime(loud, start + 0.02);
+    fade.gain.exponentialRampToValueAtTime(0.001, start + length);
+    source.connect(filter).connect(fade).connect(limiter);
+    source.start(start);
+    source.stop(start + length);
+    const low = audio.createOscillator();
+    const body = audio.createGain();
+    low.frequency.setValueAtTime(130 / Math.sqrt(size), start);
+    low.frequency.exponentialRampToValueAtTime(36, start + length * 0.8);
+    body.gain.setValueAtTime(0.001, start);
+    body.gain.linearRampToValueAtTime(loud, start + 0.02);
+    body.gain.exponentialRampToValueAtTime(0.001, start + length * 0.9);
+    low.connect(body).connect(limiter);
+    low.start(start);
+    low.stop(start + length);
+  } catch { /* tanpa bunyi pun permainan tetap jalan */ }
+}
+
 export const sfx = {
   dice: () => [0, 0.1, 0.2, 0.3].forEach((t, i) => tone(200 + 60 * (i % 2), t, 0.07)),
   hop: step => tone(330 * 2 ** (step / 12 * 2), 0, 0.14),
@@ -169,7 +213,9 @@ const MELODY = [
 ].flat();
 const CHORDS = { C: [48, 64, 67], Am: [45, 60, 64], F: [41, 60, 65], G: [43, 59, 62] };
 const HARMONY = ['C', 'Am', 'F', 'G', 'C', 'Am', 'G', 'C', 'F', 'C', 'G', 'C', 'F', 'C', 'G', 'C'];
-const BEAT = 0.27;
+// Permainan boleh memakai lagunya sendiri lewat setTune. bass = jarak nada bas dalam ketukan; lead = [bentuk gelombang, kerasnya].
+let tune = { melody: MELODY, chords: CHORDS, harmony: HARMONY, beat: 0.27, bass: 4, lead: ['triangle', 0.07] };
+export const setTune = own => { tune = { ...tune, ...own }; step = 0; };
 const LOUD = 0.5;
 let musicOn = false;
 let volume; // GainNode untuk seluruh musik
@@ -195,10 +241,11 @@ function playAhead() {
   volume.gain.setTargetAtTime(current ? LOUD * 0.25 : LOUD, audio.currentTime, 0.12);
   if (audio.state !== 'running') return;
   if (nextAt < audio.currentTime) nextAt = audio.currentTime + 0.05;
-  for (; nextAt < audio.currentTime + 0.6; nextAt += BEAT, step = (step + 1) % MELODY.length) {
-    const chord = CHORDS[HARMONY[Math.floor(step / 8)]];
-    if (MELODY[step]) note(MELODY[step], nextAt, 0.45, 0.07, 'triangle');
-    if (step % 4 === 0) note(chord[0], nextAt, 0.6, 0.12, 'triangle');
+  for (; nextAt < audio.currentTime + 0.6; nextAt += tune.beat, step = (step + 1) % tune.melody.length) {
+    const chord = tune.chords[tune.harmony[Math.floor(step / 8)]];
+    const [shape, level] = tune.lead;
+    if (tune.melody[step]) note(tune.melody[step], nextAt, 0.45, level, shape);
+    if (step % tune.bass === 0) note(chord[0], nextAt, 0.6, 0.12, 'triangle');
     if (step % 4 === 2) chord.slice(1).forEach(n => note(n, nextAt, 0.3, 0.03, 'sine'));
   }
 }

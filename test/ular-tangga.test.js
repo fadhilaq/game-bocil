@@ -228,3 +228,13 @@ test('every fixed sentence has a recording (run: tools/make-voice.py)', () => {
 test('sw.js lists the current files (run: node tools/build-sw.mjs)', () => {
   assert.equal(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), buildSw());
 });
+
+test('every module a game imports is in the offline list', () => {
+  const files = JSON.parse(buildSw().match(/^const FILES = (.*);$/m)[1]);
+  for (const path of Object.keys(files).filter(f => f.endsWith('.js'))) {
+    for (const [, target] of readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').matchAll(/^import .*from '(\.[^']+)';/gm)) {
+      const full = new URL(target, `http://x/${path}`).pathname.slice(1);
+      assert.ok(files[full], `${path} needs ${full}`);
+    }
+  }
+});

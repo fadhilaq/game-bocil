@@ -1,0 +1,60 @@
+/* Tampilan Jet Bocil: baja gelap, bukan padang bunga. Susunannya dari shared/style.css dan shared/flight.css; di sini hanya warna dan bahannya. */
+:root { color-scheme: dark; --ink: #edf3f8; --soft: #a8b7c5; --sun: #ffb52e; --blue: #1f6fd0; --red: #d8402f; --leaf: #2f9a55; --line: #3a4856; --cream: #1d2630; --row: #26313c; --edge: #4f6072; --steel: linear-gradient(#3c4a58, #25303b); --rim: #6d8093; }
+html { background: #141b23; }
+body::before { background: repeating-linear-gradient(90deg, transparent 0 118px, #0000004d 118px 120px), repeating-linear-gradient(transparent 0 118px, #0000004d 118px 120px), radial-gradient(circle at 50% 0, #34424f, #141b23 75%); }
+h1 { color: #0a0e14; -webkit-text-stroke-color: #0a0e14; filter: drop-shadow(0 2px 0 #000a); }
+h1::after { background: linear-gradient(#fff 10%, #c2ced9 48%, #74889a 52%, #dfe7ee 90%); -webkit-background-clip: text; background-clip: text; }
+button, #home, nav button[aria-pressed=false] { background: var(--steel); border-color: var(--rim); color: var(--ink); box-shadow: inset 0 1px 0 #ffffff40, 0 3px 0 #0a0e14; }
+nav button[aria-pressed=false] { color: var(--soft); }
+:focus-visible { outline-color: #ffb52e; }
+.main { border-color: #6e1a10; background: linear-gradient(#f0603c, #b32a1b); color: #fff; box-shadow: inset 0 2px 0 #ffffff66, 0 5px 0 #5a140c; }
+.main:active { box-shadow: 0 1px 0 #5a140c; }
+.update, .bar button { color: #fff; }
+.update { background: var(--leaf); }
+.bar button { background: linear-gradient(#f0603c, #b32a1b); }
+
+#stage { border-color: #56677a; background: #26313c; box-shadow: 0 0 0 3px #0a0e14, 0 6px 0 3px #0a0e14; }
+#hearts, #stars-got, #powers button { border-color: var(--rim); background: var(--steel); box-shadow: inset 0 1px 0 #ffffff40, 0 3px 0 #0a0e14; }
+#hearts .gone { opacity: .25; }
+#bar { background: linear-gradient(#ffd66b, #e08a12); }
+#count { text-shadow: 0 1px 0 #0a0e14, 0 0 5px #0a0e14; }
+#pause { box-shadow: inset 0 1px 0 #ffffff40, 0 3px 0 #0a0e14; }
+#powers button { background: conic-gradient(#2f9a55 calc(var(--left, 0) * 1turn), #2b3743 0); }
+#powers .ready { border-color: #ffb52e; background: linear-gradient(#6b5526, #3a3120); }
+#powers .active { border-color: #4be36f; }
+#powers b { border-color: #0a0e14; }
+
+#card, dialog { border-color: var(--rim); background: linear-gradient(#26313c, #19212a); box-shadow: inset 0 1px 0 #ffffff33, 0 6px 0 #0a0e14; }
+#card .main { text-shadow: 0 1px 0 #5a140c; }
+#card .worlds button, #card .levels button, #card .items button, #card .spelled { background: linear-gradient(#566676, #37444f); border-color: var(--rim); }
+#card .worlds [aria-pressed=true], #card .items [aria-pressed=true] { background: linear-gradient(#ffcb5c, #d98512); border-color: #ffe2a0; color: #1a1206; }
+#card .levels [aria-pressed=true] { background: linear-gradient(#4a93e6, #1d57a5); border-color: #a9d2ff; }
+#card .levels .closed { background: #222b35; border-color: #3a4856; }
+#card .levels button { padding: 4px 0; }
+#card .finished::after { border-color: #0a0e14; }
+.shopping #card .worlds { grid-template-columns: repeat(3, 1fr); }
+.items span { filter: drop-shadow(0 1px 1px #0008); }
+#word i { border-color: #8d9bab; background: #10161dcc; color: #ffffff80; }
+#word .got, .tiles i { background: #eef3f7; }
+
+dialog::backdrop { background: #0a0e14cc; }
+#challenge.quiz { border-color: #ffb52e; }
+.ask button { background: var(--steel); }
+.opt { border-color: #8fa6ba; background: #e3ecf3; box-shadow: 0 5px 0 #6d8093; color: #1a2530; }
+.stim { background: #39495a; }
+.skill .letter { background: #e3ecf3; }
+.seg label:has(:focus-visible), .file:has(:focus-visible) { outline-color: #ffb52e; }
+.file { border-color: var(--rim); background: var(--steel); }
+.switch { background: #5a6b7c; }
+.note { color: #ff9a86; }
+#confetti i { border-radius: 1px; }
+/* Lima hati, jadi sedikit lebih kecil. */
+#hearts { gap: 1px; padding: 9px 8px; }
+#hearts svg { width: 23px; height: 24px; }
+/* Gambar jet tinggi, jadi raknya dibuat lebih tinggi daripada di Pupfight. */
+#card .items button { grid-template-rows: 62px 18px; min-height: 92px; }
+.items span { width: 72px; height: 62px; }
+.shopping .worlds span { width: 56px; height: 44px; }
+.total .pic:first-child { width: 36px; height: 38px; }
+@media (max-height: 760px) { #card .items button { grid-template-rows: 46px 16px; min-height: 68px; } .items span { height: 46px; } .shopping .worlds span { height: 30px; } }
+@media (max-height: 520px) { .shopping .worlds span { height: 26px; } }

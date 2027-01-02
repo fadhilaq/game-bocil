@@ -4,7 +4,7 @@
   Unduh dari https://github.com/k2-fsa/sherpa-onnx/releases:
     tts-models: vits-piper-id_ID-news_tts-medium, vits-piper-en_US-kristin-medium
     asr-models: sherpa-onnx-whisper-base
-  python tools/make-voice.py FOLDER_MODEL id|en ular-tangga|pupfight [POLA]
+  python tools/make-voice.py FOLDER_MODEL id|en ular-tangga|pupfight|jet-bocil [POLA]
 
 Hanya kalimat yang belum ada rekamannya yang direkam. Kalimat yang cocok dengan POLA (regex) direkam ulang.
 

@@ -22,7 +22,7 @@ Web games for toddlers (about 3 to 4 years old) that the whole family plays toge
 
 ## Look
 
-Storybook meadow: `img/scene.svg` and the two flower pictures as the background, cream panels (`#fffaf0`) with soft brown borders, brown text (`#4a2c20`), gold titles with a brown outline, chunky rounded buttons with a solid lower edge, red for the main action and blue for the second. Headings use Fredoka and text uses Baloo 2, both from `fonts/`. Draw new art as SVG with dark outlines and simple highlights.
+Storybook meadow: `img/scene.svg` and the two flower pictures as the background, cream panels (`#fffaf0`) with soft brown borders, brown text (`#4a2c20`), gold titles with a brown outline, chunky rounded buttons with a solid lower edge, red for the main action and blue for the second. Headings use Fredoka and text uses Baloo 2, both from `fonts/`. Jet Bocil is the one exception, at the owner's wish: dark steel and realistic machines, set by `jet-bocil/style.css`. Its enemies are machines only, and nobody is hurt. Draw new art as SVG with dark outlines and simple highlights.
 
 The logo is the blue grinning controller. `icons/icon-*` and `apple-touch-icon` belong to the whole app; each game has its own icon, such as `icons/ular-tangga-*`. Keep the white outline when the logo is on a coloured background.
 
@@ -38,6 +38,7 @@ The logo is the blue grinning controller. `icons/icon-*` and `apple-touch-icon` 
 | `shared/js/sound.js` | Effects, music, recorded speech with the device voice as fallback. `addVoices` adds a game's own recordings to those in `ular-tangga/voice/` |
 | `shared/js/quiz.js`, `ui.js` | The question box, and small display helpers |
 | `shared/js/challenges.js` | Toddler questions by topic and level, colours, shapes, family roles |
+| `shared/js/flight/`, `shared/flight.css` | The engine of Pupfight and Jet Bocil: rules, levels, questions, power-ups, shop, save file and layout. See "Flight games" in `README.md` |
 | `adult.js` | Timed adult questions |
 | `bank.js`, `xlsx.js` | Reads `questions/bank-soal.xlsx`, skipping and explaining wrong rows |
 | `records.js`, `recordsView.js` | Player profiles, automatic levels, stickers, leaderboard, report |
@@ -48,7 +49,7 @@ Stickers and results are saved under `ular-tangga:records`. If games should shar
 
 1. `node tools/build-sw.mjs` after any file change. It lists the files for offline use; `node --test` fails if it was forgotten.
 2. `node --test`, with tests for new rules in `test/`.
-3. `node tools/check-play.cjs` plays full games of Ular Tangga, `node tools/check-play-pupfight.cjs` plays Pupfight, and `node tools/check-offline.cjs` tests offline use and updates. Each takes up to a minute and they can run at the same time. Write a similar play check for a new game.
+3. `node tools/check-play.cjs` plays full games of Ular Tangga, `node tools/check-play-pupfight.cjs` plays Pupfight, `node tools/check-play-jet.cjs` plays Jet Bocil, and `node tools/check-offline.cjs` tests offline use and updates. Each takes up to a minute and they can run at the same time. Write a similar play check for a new game.
 4. Look at screenshots at the widths above, in both languages.
 
 After the owner agrees and it is pushed to `main`, run `node tools/check-live.mjs`. Pages can take a minute or more.

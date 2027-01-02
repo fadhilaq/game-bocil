@@ -2,7 +2,7 @@
 // Tinggi dunia selalu 840 (makin besar, makin kecil semua gambarnya di layar); lebarnya mengikuti bentuk layar.
 
 export const H = 840;
-export const HEARTS = 3;
+export const HEARTS = 3; // bawaan; permainan bisa memakai lebih banyak lewat rules.hearts
 export const POWER_TIME = 12;
 export const POWERS = ['triple', 'shield', 'magnet', 'heart'];
 export const BAG = 3; // simpanan paling banyak untuk setiap hadiah
@@ -19,9 +19,10 @@ const PACE = [{ speed: 64, every: 1.15, hazard: 2.7, shoot: 5.4, shot: 125, most
 //   move: drift = turun sambil bergoyang, cross = masuk dari samping, ground = diam di tanah.
 //   shoot: aim = melempar ke arah pesawat, beam = sinar lurus ke bawah yang didahului peringatan.
 //   low = berada jauh di bawah pesawat, jadi tidak bisa ditabrak. big = tenaganya saat menjadi bos kecil; tanpa itu, musuh biasa diperbesar.
-// guns: jeda dan laju tembakan. missiles: peluru kendali yang mengejar musuh sendiri, { every, power, speed }.
+// hearts = banyaknya hati pesawat. guns: jeda dan laju tembakan. missiles: peluru kendali yang mengejar musuh sendiri, { every, power, speed }.
+// rush dan spread = pengali jeda antara musuh dan antara rintangan.
 // armed = tetap menembak di misi penyelamatan. gifts.bonus = bos kecil memberi hadiah yang langsung didapat tanpa soal.
-export const makeRules = own => ({ guns: { every: 0.27, speed: 560 }, missiles: null, armed: false, rush: 1, party: 5, ...own, gifts: { first: 8, every: 13, bonus: false, ...own.gifts } });
+export const makeRules = own => ({ hearts: HEARTS, guns: { every: 0.27, speed: 560 }, missiles: null, armed: false, rush: 1, spread: 1, party: 5, ...own, gifts: { first: 8, every: 13, bonus: false, ...own.gifts } });
 
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
@@ -35,7 +36,7 @@ export function newWorld(rules, { w = 400, pace = 0, level = 0, word = '', from 
   const info = rules.levelAt(level);
   return {
     rules, w, pace, level: info, t: 0, got: 0, coins: 0, goal: info.goal, word, spelled: 0, from, missed: 0, wrongIn: 0, minis: [...info.minis], alarm: 0,
-    player: { x: w / 2, y: H - 150, toX: w / 2, toY: H - 150, tilt: 0, hearts: HEARTS, safe: 2 },
+    player: { x: w / 2, y: H - 150, toX: w / 2, toY: H - 150, tilt: 0, hearts: rules.hearts, safe: 2 },
     powers: { triple: 0, shield: 0, magnet: 0 }, lastPower: '', bag: Object.fromEntries(POWERS.map(k => [k, bag[k] || 0])),
     ...Object.fromEntries(LISTS.map(k => [k, []])),
     fireIn: 0.4, enemyIn: 0.5, hazardIn: 1.5, friendIn: 2, giftIn: rules.gifts.first, letterIn: 3, missileIn: 1.5, phase: 'fly', endIn: 0, // phase: fly, boss, party, won
@@ -167,12 +168,12 @@ export function collect(world, power) {
 }
 
 export const canUse = (world, power) => world.bag[power] > 0 && ['fly', 'boss'].includes(world.phase) && world.player.hearts > 0
-  && (power === 'heart' ? world.player.hearts < HEARTS : !world.powers[power] && (power !== 'triple' || throws(world)));
+  && (power === 'heart' ? world.player.hearts < world.rules.hearts : !world.powers[power] && (power !== 'triple' || throws(world)));
 
 export function usePower(world, power) {
   if (!power || !canUse(world, power)) return false;
   world.bag[power] -= 1;
-  if (power === 'heart') world.player.hearts = HEARTS;
+  if (power === 'heart') world.player.hearts = world.rules.hearts;
   else world.powers[power] = POWER_TIME;
   return true;
 }
@@ -182,7 +183,7 @@ export const giveStars = (world, n) => { for (let i = 0; i < n; i++) addStar(wor
 
 // Terbang lagi selalu boleh; jawaban benar memberi hati penuh.
 export function revive(world, right) {
-  world.player.hearts = right ? HEARTS : HEARTS - 1;
+  world.player.hearts = right ? world.rules.hearts : world.rules.hearts - 1;
   world.shots = [];
   rest(world, 3);
 }
@@ -298,7 +299,7 @@ function pop(world, e, events, rng, star = true) {
     if (star && world.phase !== 'party') { world.got += 1; world.coins += 1; }
     return;
   }
-  events.push({ type: 'pop', kind: e.mini ? 'mini' : e.kind, x: e.x, y: e.y });
+  events.push({ type: 'pop', kind: e.mini ? 'mini' : e.kind, model: e.kind, x: e.x, y: e.y });
   if (e.mini && world.phase !== 'party') {
     for (let i = 0; i < 6; i++) addStar(world, e.x, e.y, (rng() - 0.5) * 220, -100 - rng() * 80);
     if (world.rules.gifts.bonus) addGift(world, rng, e); else if (!world.gifts.length) addGift(world, rng);
@@ -358,7 +359,7 @@ export function step(world, dt, rng = Math.random) {
     world.hazardIn -= dt;
     if (world.hazardIn <= 0 && (dodging(world) || level.type === 'fire')) {
       addHazard(world, rng);
-      world.hazardIn = PACE[world.pace].hazard * (0.8 + rng() * 0.5) * (level.type === 'fire' ? 1.7 : 1);
+      world.hazardIn = PACE[world.pace].hazard * rules.spread * (0.8 + rng() * 0.5) * (level.type === 'fire' ? 1.7 : 1);
     }
     world.friendIn -= dt;
     if (world.friendIn <= 0 && dodging(world)) { addFriend(world, rng); world.friendIn = level.type === 'rescue' ? 1.6 + rng() : 3.4 + rng() * 1.5; }
