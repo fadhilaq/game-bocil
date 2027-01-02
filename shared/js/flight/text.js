@@ -1,0 +1,31 @@
+// Tulisan dan ucapan yang sama di semua permainan pesawat. Kunci yang diawali say selalu diucapkan.
+export const COMMON = {
+  id: {
+    other: 'English', sound: 'Suara', music: 'Musik', settings: 'Atur', home: 'Semua permainan', done: 'Selesai', update: 'Versi baru siap. Perbarui', chooseWorld: 'Pilih dunia',
+    chooseLevel: 'Pilih level', levelName: (label, done) => `Level ${label}${done ? ', sudah selesai' : ''}`, locked: 'masih terkunci', play: label => `Main ${label}`, purse: n => `${n} bintang`,
+    buy: 'Beli', short: n => `Kurang ${n}`, mine: 'sudah punya', worn: 'sedang dipakai', price: n => `harga ${n} bintang`, finish: 'Selesai', back: 'Kembali ke peta', pause: 'Berhenti sebentar',
+    paused: 'Istirahat dulu', quit: 'Kembali ke peta', hearts: n => `${n} hati`, progress: (n, goal) => `${n} dari ${goal}`, won: 'Hore, berhasil!', wonStars: n => `Kamu mendapat ${n} bintang.`,
+    next: label => `Lanjut ke ${label}`, again: 'Main lagi', has: n => `punya ${n}`, chances: 'Kesempatan', hear: 'Dengar lagi', tryAgain: 'Coba lagi, ya!',
+    sayLocked: 'Level ini masih terkunci. Selesaikan level sebelumnya dulu, ya!', sayLetter: a => `Huruf ${a}`, sayWord: word => `Kamu menyusun kata ${word.toLowerCase()}!`,
+    spelling: (word, n) => `Kata ${word}, ${n} huruf didapat`, sayBought: 'Hore! Sekarang ini milikmu!', sayShort: 'Bintangnya belum cukup. Ayo terbang lagi untuk mencari bintang!',
+    sayFind: word => `Cari angka ${word} dulu!`, sayCount: (a, b) => `Kamu menghitung dari ${a} sampai ${b}!`, counting: (a, b, n) => `Angka ${a} sampai ${b}, ${n} sudah dijemput`,
+    setTitle: 'Atur permainan', speed: 'Kecepatan', speeds: ['Santai', 'Biasa'], level: 'Tingkat soal', topics: 'Jenis soal', topicsMin: 'Minimal satu jenis soal harus menyala.',
+    openAll: 'Buka semua level', openHint: 'Kalau mati, level terbuka satu per satu.', backup: 'Simpan kemajuan', saveFile: 'Simpan ke berkas', openFile: 'Buka berkas',
+    fileSaved: name => `Berkas ${name} dibuat. Simpan di tempat yang mudah ditemukan.`, inFile: date => `Isi berkas${date ? ` (${date})` : ''}`, inGame: 'Sekarang',
+    replace: 'Kemajuan sekarang akan diganti dengan isi berkas. Lanjutkan?', useFile: 'Ya, pakai berkas', cancel: 'Batal', fileLoaded: 'Kemajuan dari berkas sudah dipakai.',
+  },
+  en: {
+    other: 'Indonesia', sound: 'Sound', music: 'Music', settings: 'Settings', home: 'All games', done: 'Done', update: 'New version ready. Update', chooseWorld: 'Choose a world',
+    chooseLevel: 'Choose a level', levelName: (label, done) => `Level ${label}${done ? ', finished' : ''}`, locked: 'still locked', play: label => `Play ${label}`,
+    purse: n => `${n} ${n === 1 ? 'star' : 'stars'}`, buy: 'Buy', short: n => `${n} more`, mine: 'yours', worn: 'wearing now', price: n => `costs ${n} ${n === 1 ? 'star' : 'stars'}`, finish: 'Done',
+    back: 'Back to the map', pause: 'Pause', paused: 'Taking a break', quit: 'Back to the map', hearts: n => `${n} ${n === 1 ? 'heart' : 'hearts'}`, progress: (n, goal) => `${n} of ${goal}`,
+    won: 'Hooray, you did it!', wonStars: n => `You got ${n} ${n === 1 ? 'star' : 'stars'}.`, next: label => `Go to ${label}`, again: 'Play again', has: n => `you have ${n}`, chances: 'Chances',
+    hear: 'Hear again', tryAgain: 'Try again!', sayLocked: 'This level is still locked. Finish the one before it first!', sayLetter: a => `Letter ${a}`,
+    sayWord: word => `You spelled the word ${word.toLowerCase()}!`, spelling: (word, n) => `The word ${word}, ${n} letters found`, sayBought: 'Hooray! Now it is yours!',
+    sayShort: "Not enough stars yet. Let's fly again and find more stars!", sayFind: word => `First, find number ${word}!`, sayCount: (a, b) => `You counted from ${a} to ${b}!`,
+    counting: (a, b, n) => `Numbers ${a} to ${b}, ${n} picked up`, setTitle: 'Game settings', speed: 'Speed', speeds: ['Relaxed', 'Normal'], level: 'Question level', topics: 'Question topics',
+    topicsMin: 'At least one topic must stay on.', openAll: 'Open all levels', openHint: 'When off, levels open one by one.', backup: 'Save progress', saveFile: 'Save to a file',
+    openFile: 'Open a file', fileSaved: name => `The file ${name} was made. Keep it somewhere easy to find.`, inFile: date => `In the file${date ? ` (${date})` : ''}`, inGame: 'Now',
+    replace: 'Your progress now will be replaced with the file. Go on?', useFile: 'Yes, use the file', cancel: 'Cancel', fileLoaded: 'Progress from the file is now in use.',
+  },
+};

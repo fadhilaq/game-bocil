@@ -14,10 +14,3 @@ export const WORDS = {
     ['BREAD', 'bread'], ['PANDA', 'panda'], ['TEDDY', 'teddy-bear'], ['SHIRT', 't-shirt'], ['ALIEN', 'alien-face'],
   ],
 };
-
-// Level yang diulang mendapat kata lain, supaya tidak itu-itu saja.
-export function wordFor(level, times, lang) {
-  const list = WORDS[lang];
-  const [word, picture] = list[(level + times * 7) % list.length];
-  return { word, picture };
-}

@@ -1,5 +1,5 @@
-// Soal untuk Pupfight. Sebagian besar memakai soal bersama; angka dan huruf ditambahkan di sini.
-import { NUMBER_WORDS, SKILLS, inLang, makeChallenge, pick, shuffle } from '../../shared/js/challenges.js';
+// Soal untuk permainan pesawat. Sebagian besar memakai soal bersama; angka dan huruf ditambahkan di sini.
+import { NUMBER_WORDS, SKILLS, inLang, makeChallenge, pick, shuffle } from '../challenges.js';
 
 const shared = id => { const { name, art } = SKILLS.find(s => s.id === id); return { id, name, art }; };
 export const TOPICS = [
@@ -28,12 +28,14 @@ const MAKERS = {
   },
 };
 
-// level: 0 mudah, 1 sedang. last = soal sebelumnya, supaya topik dan soalnya berganti.
-export function makeQuestion({ on, level = 0, lang = 'id', last = {}, rng = Math.random }) {
+// level: 0 mudah, 1 sedang. last = soal sebelumnya, supaya topik dan soalnya berganti. most = pilihan jawaban paling banyak, untuk soal yang lebih cepat.
+export function makeQuestion({ on, level = 0, lang = 'id', last = {}, most = 9, rng = Math.random }) {
   const active = TOPICS.map(t => t.id).filter(id => on[id]);
   const fresh = active.filter(id => id !== last.topic);
   const topic = pick(fresh.length ? fresh : active, rng);
   let c;
   for (let i = 0; i < 20 && (!c || c.prompt === last.prompt); i++) c = MAKERS[topic] ? MAKERS[topic](level, rng, lang) : makeChallenge(topic, level, { rng, lang });
-  return { ...c, kind: 'choice', topic };
+  let extra = c.options.length - most;
+  const options = c.options.filter(o => o.ok || extra-- <= 0);
+  return { ...c, options, kind: 'choice', topic };
 }

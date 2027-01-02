@@ -1,5 +1,6 @@
 // Gambar untuk permainan ini: garis cokelat gelap, warna cerah, sedikit kilau. Wajah hewannya memakai avatars.js.
 import { token } from '../../shared/js/avatars.js';
+import { makeSheets, ownIds } from '../../shared/js/flight/sheets.js';
 
 const LINE = '#5b3422';
 const eyes = (y = 34, gap = 10) => [32 - gap, 32 + gap].map(x => `<ellipse cx="${x}" cy="${y}" rx="3.600" ry="4.300" fill="#3a2119" stroke="none"/><circle cx="${x + 1.3}" cy="${y - 1.7}" r="1.400" fill="#fff" stroke="none"/>`).join('');
@@ -201,61 +202,8 @@ const DRAW = {
 for (const id of ['cat-face', 'rabbit-face', 'panda', 'tiger-face', 'monkey']) {
   DRAW[`friend-${id}`] = [72, 104, `<path d="M36 50L22 74M36 50l14 24" stroke-width="2"/><path d="M36 3q22 0 22 23 0 17-22 26Q14 43 14 26 14 3 36 3z" fill="#ff8fc0"/><path d="M21 23q2-11 10-14" fill="none" stroke="#ffe0ee" stroke-width="4"/>${head(id, 14, 56, 44)}`];
 }
-export const hasSprite = name => name in DRAW;
 
-// Setiap gambar memakai nama gradasi sendiri; kalau sama, warnanya hilang saat gambar pertama sedang disembunyikan.
-let serial = 0;
-const ownIds = text => (text.includes('pelangi') ? text.replaceAll('pelangi', `pelangi${++serial}`) : text);
-
-export const svg = name => {
-  const [w, h, body] = DRAW[name];
-  return ownIds(`<svg xmlns="http://www.w3.org/2000/svg" class="pic" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><g stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`);
-};
-
-// Setiap gambar disiapkan sekali pada ukuran layar, jadi menggambarnya ringan di ponsel lama.
-const sheets = {};
-let sheetScale = 0;
-async function load(name) {
-  const [w, h] = DRAW[name];
-  const img = new Image(w, h);
-  img.src = `data:image/svg+xml,${encodeURIComponent(svg(name))}`;
-  await img.decode().catch(() => {});
-  return { img, w, h };
-}
-function prepare(s) {
-  s.ready = document.createElement('canvas');
-  s.ready.width = Math.ceil(s.w * sheetScale);
-  s.ready.height = Math.ceil(s.h * sheetScale);
-  s.ready.getContext('2d').drawImage(s.img, 0, 0, s.ready.width, s.ready.height);
-}
-export async function loadSprites() {
-  await Promise.all(Object.keys(DRAW).map(async name => { sheets[name] = await load(name); }));
-}
-export function sizeSprites(scale) {
-  sheetScale = scale;
-  Object.values(sheets).forEach(prepare);
-}
-
-// Memakaikan hiasan. Kalau hiasan diganti cepat-cepat, yang terakhir dipilih yang dipakai.
-let turn = 0;
-export async function dress(look) {
-  const mine = ++turn;
-  DRAW.puppy[2] = plane(look);
-  const sheet = await load('puppy');
-  if (mine !== turn) return;
-  if (sheetScale) prepare(sheet);
-  sheets.puppy = sheet;
-}
-
-// Menggambar dengan titik tengah di x, y.
-export function draw(ctx, name, x, y, { size = 1, turn = 0, alpha = 1, flip = false } = {}) {
-  const s = sheets[name];
-  if (!s?.ready) return;
-  ctx.save();
-  ctx.translate(x, y);
-  if (turn) ctx.rotate(turn);
-  if (flip) ctx.scale(-1, 1);
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(s.ready, -s.w * size / 2, -s.h * size / 2, s.w * size, s.h * size);
-  ctx.restore();
-}
+const sheets = makeSheets(DRAW, { line: LINE });
+export const { hasSprite, svg, loadSprites, sizeSprites, draw } = sheets;
+// Memakaikan hiasan dari bengkel.
+export const dress = look => sheets.redraw('puppy', plane(look));

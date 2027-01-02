@@ -1,5 +1,7 @@
 // Menggambar dunia ke canvas. Tidak mengubah aturan permainan.
-import { BEAM, BOLT, GROUND, H, beamOf, boltOf, ENEMIES, needed } from './world.js';
+import { BOLT, GROUND, H, beamOf, boltOf, needed } from '../../shared/js/flight/world.js';
+import { alarm, beams, friend, glow, letter, makeStage, meter, rain } from '../../shared/js/flight/paint.js';
+import { ENEMIES } from './world.js';
 import { BANDS, dress, draw, sizeSprites } from './sprites.js';
 
 // Warna atas dan bawah, lalu pemandangan yang bergeser di bawah pesawat: [gambar, x, y, ukuran].
@@ -15,45 +17,31 @@ const LOOP = 1000; // pemandangan berulang setiap 1000 piksel; letak y di atas d
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function makeView(canvas) {
-  const ctx = canvas.getContext('2d');
+  const stage = makeStage(canvas, sizeSprites);
+  const { ctx } = stage;
   const clouds = Array.from({ length: 9 }, (_, i) => ({ x: (i * 0.37 + 0.1) % 1, y: i * 95, size: 0.7 + (i % 3) * 0.45, v: 14 + (i % 3) * 13 }));
   const dots = Array.from({ length: 40 }, (_, i) => [(i * 0.618) % 1, (i * i * 0.137 + i * 0.29) % 1, 1 + i % 3]);
   let puffs = [];
   let engine = 'propeller';
-  let scale = 1;
-  let w = 400;
 
   return {
-    // Lebar dunia mengikuti bentuk layar.
-    fit(force) {
-      const box = canvas.getBoundingClientRect();
-      const ratio = Math.min(2, devicePixelRatio || 1);
-      const size = [Math.round(box.width * ratio), Math.round(box.height * ratio)];
-      if (!box.height || (!force && size[0] === canvas.width && size[1] === canvas.height)) return w;
-      [canvas.width, canvas.height] = size;
-      scale = canvas.height / H;
-      w = canvas.width / scale;
-      sizeSprites(scale);
-      return w;
-    },
-    toWorld(e) {
-      const box = canvas.getBoundingClientRect();
-      return [(e.clientX - box.left) / box.width * w, (e.clientY - box.top) / box.height * H];
-    },
+    fit: stage.fit,
+    toWorld: stage.toWorld,
     wear(look) { engine = look.engine; return dress(look); },
     puff(x, y, size = 1) { puffs.push({ x, y, size, age: 0 }); },
     clear() { puffs = []; },
     paint(world, dt) {
       const { player: p, powers } = world;
+      const { scale, w } = stage;
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      const { place, stage, type } = world.level;
+      const { place, stage: part, type } = world.level;
       const scene = { ...SCENES[place], ...(type === 'fire' ? SCENES.forest : {}) };
       const sky = ctx.createLinearGradient(0, 0, 0, H);
-      SCENES[place].colors[stage - 1].forEach((c, i) => sky.addColorStop(i, c));
+      SCENES[place].colors[part - 1].forEach((c, i) => sky.addColorStop(i, c));
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, H);
       const moved = world.t * GROUND;
-      if (scene.stars || (place === 'sky' && stage === 5)) {
+      if (scene.stars || (place === 'sky' && part === 5)) {
         ctx.fillStyle = '#fff6c4';
         for (const [x, y, r] of dots) { ctx.beginPath(); ctx.arc(x * w, scene.stars ? (y * H + moved * r * 0.3) % H : y * H, r * 0.8, 0, 7); ctx.fill(); }
       }
@@ -62,7 +50,7 @@ export function makeView(canvas) {
       for (const c of clouds.slice(0, scene.clouds ? 9 : 0)) {
         if (!calm.matches) c.y += c.v * dt;
         if (c.y > H + 70) c.y = -70;
-        draw(ctx, 'cloud', c.x * w, c.y, { size: c.size, alpha: 0.6 * scene.clouds * (place === 'sky' && stage === 5 ? 0.45 : 1) });
+        draw(ctx, 'cloud', c.x * w, c.y, { size: c.size, alpha: 0.6 * scene.clouds * (place === 'sky' && part === 5 ? 0.45 : 1) });
       }
       if (type === 'rescue' && place !== 'space') rain(ctx, w, calm.matches ? 0 : world.t);
 
@@ -70,7 +58,7 @@ export function makeView(canvas) {
       for (const h of world.hazards) hazard(ctx, h);
       const hoops = world.friends.filter(f => f.kind === 'hoop');
       for (const f of hoops) draw(ctx, 'hoop-back', f.x, f.y, hoopLook(f));
-      for (const f of world.friends) if (f.kind !== 'hoop') friend(ctx, f, f.n === needed(world), world.t);
+      for (const f of world.friends) if (f.kind !== 'hoop') friend(ctx, draw, f, f.n === needed(world), world.t);
       for (const s of world.stars) draw(ctx, 'star', s.x, s.y, { size: 0.72, turn: Math.sin(world.t * 4 + s.x) * 0.2 });
       for (const b of world.bones) type === 'fire' ? draw(ctx, 'drop', b.x, b.y, { size: 0.85 }) : draw(ctx, 'bone', b.x, b.y, { size: 0.8, turn: b.spin });
       for (const e of [...world.enemies].sort((a, b) => a.r - b.r)) { // yang besar di depan
@@ -112,97 +100,8 @@ export function makeView(canvas) {
   };
 }
 
-// Angka pada balon teman. Yang sedang dicari berdenyut dan berpinggir hijau.
-function friend(ctx, f, wanted, t) {
-  const size = f.n == null ? 1 : 1.2;
-  ctx.save();
-  ctx.globalAlpha = wanted ? 1 : 0.8;
-  draw(ctx, `friend-${f.kind}`, f.x, f.y, { size, turn: Math.sin(f.age * 1.4) * 0.08, alpha: wanted ? 1 : 0.8 });
-  if (f.n != null) {
-    ctx.translate(f.x, f.y - 31);
-    if (wanted) { const k = 1 + Math.sin(t * 5) * 0.07; ctx.scale(k, k); }
-    ctx.beginPath();
-    ctx.arc(0, 0, 21, 0, 7);
-    ctx.fillStyle = '#fffaf0';
-    ctx.strokeStyle = wanted ? '#2f8248' : '#b98d6b';
-    ctx.lineWidth = 5;
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = wanted ? '#2f8248' : '#7d5f50';
-    ctx.font = "700 30px Fredoka, 'Baloo 2', sans-serif";
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(f.n, 0, 2);
-  }
-  ctx.restore();
-}
-
-// Sinar musuh: garis putus-putus sebagai peringatan, lalu menyala.
-function beams(ctx, e, t) {
-  const strike = beamOf(e) === 'strike';
-  const top = e.y + e.r * 0.5;
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (const at of e.beam.at) {
-    const x = e.x + at;
-    for (const [color, width] of strike ? [['rgba(255, 59, 48, .45)', 40], ['#ff7a3d', 24], ['#fff6c4', 10]] : [['rgba(224, 40, 31, .75)', 5]]) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.setLineDash(strike ? [] : [4, 16]);
-      ctx.lineDashOffset = -t * 60;
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, e.y + e.r + BEAM);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-// Cahaya merah di belakang boss; makin kuat saat marah.
-function glow(ctx, e, t) {
-  const r = e.r * (e.angry ? 2.1 : 1.7) + Math.sin(t * 4) * 6;
-  const light = ctx.createRadialGradient(e.x, e.y, e.r * 0.4, e.x, e.y, r);
-  light.addColorStop(0, `rgba(224, 40, 31, ${e.angry ? 0.75 : e.mini ? 0.35 : 0.5})`);
-  light.addColorStop(1, 'rgba(224, 40, 31, 0)');
-  ctx.fillStyle = light;
-  ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2);
-}
-
-// Tepi layar memerah perlahan saat boss datang atau marah. Denyutnya lambat, tidak berkedip cepat.
-function alarm(ctx, w, left, still) {
-  const strength = Math.min(1, left) * (still ? 0.4 : 0.35 + Math.sin(left * 6) * 0.15);
-  for (const [x, y, x2, y2, bx, by, bw, bh] of [[0, 0, 0, 130, 0, 0, w, 130], [0, H, 0, H - 130, 0, H - 130, w, 130], [0, 0, 60, 0, 0, 0, 60, H], [w, 0, w - 60, 0, w - 60, 0, 60, H]]) {
-    const edge = ctx.createLinearGradient(x, y, x2, y2);
-    edge.addColorStop(0, `rgba(200, 20, 20, ${strength})`);
-    edge.addColorStop(1, 'rgba(200, 20, 20, 0)');
-    ctx.fillStyle = edge;
-    ctx.fillRect(bx, by, bw, bh);
-  }
-}
-
 // Ring yang sudah dilewati membesar lalu menghilang.
 const hoopLook = f => { const k = f.passed ? (f.age - f.passed) / 0.6 : 0; return { size: 1 + k * 0.4, alpha: Math.max(0, 1 - k) }; };
-
-export const LETTER_COLORS = ['#dd3b40', '#2b6cc4', '#2f8248', '#b4560f', '#8446c4'];
-function letter(ctx, l) {
-  ctx.save();
-  ctx.translate(l.x, l.y + Math.sin(l.age * 6) * 4);
-  ctx.rotate(Math.sin(l.age * 3) * 0.12);
-  ctx.beginPath();
-  ctx.arc(0, 0, 31, 0, 7);
-  ctx.fillStyle = '#fffaf0';
-  ctx.strokeStyle = LETTER_COLORS[l.n % 5];
-  ctx.lineWidth = 6;
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = LETTER_COLORS[l.n % 5];
-  ctx.font = "700 42px Fredoka, 'Baloo 2', sans-serif";
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(l.letter, 0, 2);
-  ctx.restore();
-}
 
 function hazard(ctx, h) {
   const bolt = boltOf(h);
@@ -225,19 +124,6 @@ function waves(ctx, w, moved, t) {
     ctx.quadraticCurveTo(x + 10, y + 9, x + 20, y);
     ctx.stroke();
   }
-}
-
-function rain(ctx, w, t) {
-  ctx.strokeStyle = 'rgba(235, 245, 255, .4)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 0; i < 46; i++) {
-    const x = (i * 0.618) % 1 * (w + 60);
-    const y = (i * 97 + t * 360) % (H + 40) - 20;
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 5, y + 18);
-  }
-  ctx.stroke();
 }
 
 // Api roket atau jejak pelangi di belakang pesawat.
@@ -279,13 +165,4 @@ function propeller(ctx, x, y, t) {
   ctx.arc(x, y, 4, 0, 7);
   ctx.fillStyle = '#5b3422';
   ctx.fill();
-}
-
-function meter(ctx, x, y, full, half, angry) {
-  ctx.fillStyle = '#fffaf0';
-  ctx.strokeStyle = '#5b3422';
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.roundRect(x - half, y - 7, half * 2, 14, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = angry ? '#e0281f' : '#9a72d6';
-  ctx.beginPath(); ctx.roundRect(x - half + 3, y - 4, Math.max(8, (half * 2 - 6) * full), 8, 4); ctx.fill();
 }

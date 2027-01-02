@@ -6,7 +6,7 @@ import { readBank } from '../ular-tangga/js/bank.js';
 import { TEXT } from '../ular-tangga/js/text.js';
 import { TEXT as PUPFIGHT } from '../pupfight/js/text.js';
 import { WORDS } from '../pupfight/js/words.js';
-import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
+import { TOPICS, makeQuestion } from '../shared/js/flight/questions.js';
 
 const bank = readBank(readFileSync(new URL('../ular-tangga/questions/bank-soal.xlsx', import.meta.url))).anak;
 

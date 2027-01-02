@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COUNT, WORLDS, isOpen, labelOf, levelAt, nextLevel } from '../pupfight/js/levels.js';
-import { SHELVES, buy, itemOf, owns, purse, readShop, wear } from '../pupfight/js/shop.js';
+import { SHELVES, buy, itemOf, owns, readShop, wear } from '../pupfight/js/shop.js';
+import { purse } from '../shared/js/flight/shop.js';
 import { fileName, pack, readProgress, unpack } from '../pupfight/js/backup.js';
-import { WORDS, wordFor } from '../pupfight/js/words.js';
+import { WORDS } from '../pupfight/js/words.js';
+import { wordFor } from '../shared/js/flight/levels.js';
 import { hasSprite, itemPicture } from '../pupfight/js/sprites.js';
-import { BAG, ENEMIES, H, HEARTS, POWERS, beamOf, boltOf, canUse, collect, needed, newWorld, step, steer, resize, giveStars, revive, usePower } from '../pupfight/js/world.js';
-import { TOPICS, makeQuestion } from '../pupfight/js/quiz.js';
+import { ENEMIES, newWorld } from '../pupfight/js/world.js';
+import { BAG, H, HEARTS, POWERS, beamOf, boltOf, canUse, collect, needed, step, steer, resize, giveStars, revive, usePower } from '../shared/js/flight/world.js';
+import { TOPICS, makeQuestion } from '../shared/js/flight/questions.js';
 import { TEXT } from '../pupfight/js/text.js';
 import { pupfightLines, voiceLines } from '../tools/voice-lines.mjs';
 import { hasArt } from '../shared/js/art.js';
@@ -84,7 +87,7 @@ test('every word has five letters and a picture, and each level has its own word
   for (const lang of ['id', 'en']) {
     assert.equal(new Set(WORDS[lang].map(([word]) => word)).size, COUNT);
     for (const [word, picture] of WORDS[lang]) assert.ok(/^[A-Z]{5}$/.test(word) && (hasArt(picture) || hasSprite(picture)), word);
-    assert.notEqual(wordFor(3, 0, lang).word, wordFor(3, 1, lang).word);
+    assert.notEqual(wordFor(WORDS, 3, 0, lang).word, wordFor(WORDS, 3, 1, lang).word);
   }
 });
 
