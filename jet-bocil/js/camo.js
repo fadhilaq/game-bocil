@@ -2,12 +2,12 @@
 import { BLOBS, BOX, PAINTS, STRIPES, WEAPONS } from './jets.js';
 
 // at = letak gambar di kotak jet [x, y, lebar]. nozzles seperti di jets.js. bare = bagian yang tidak dicat: kaca, hidung dan corong mesin.
-// arms = letak rudal di sayap, diberi warna senjata. Semuanya dalam satuan kotak jet.
+// arms = letak rudal di sayap, diberi warna senjata; kosong kalau rudalnya disimpan di dalam badan. Semuanya dalam satuan kotak jet.
 export const JET_PHOTOS = {
   falcon: {
-    at: [3, 6, 118], nozzles: [[-9.200, 118], [9.200, 118]],
-    bare: 'M62 25C67 28 67.500 36 67 47L65 52H59L57 47C56.500 36 57 28 62 25ZM47 107H59V122H47ZM65 107H77V122H65Z',
-    arms: [[22, 59, 8, 11], [22, 91, 8, 8], [94, 59, 8, 11], [94, 91, 8, 8]],
+    at: [3, 6, 118], nozzles: [[-10.200, 111], [9.800, 111]],
+    bare: 'M58 26H66L70 41 68 49 62 52 56 49 54 41ZM48 100H55.500V113H48ZM68 100H75.500V113H68Z',
+    arms: [],
   },
 };
 const photos = {};

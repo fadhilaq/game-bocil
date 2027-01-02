@@ -10,6 +10,7 @@ const MISSION_GOALS = { rescue: 6, show: 8, fire: 18 };
 const MINIS = { 1: [0.5], 2: [0.5], 4: [0.35, 0.7], 5: [0.5] };
 
 // worlds: daftar dunia permainan itu. Isi sebuah dunia (place, enemies, minis, hazards) bisa diganti untuk satu level lewat dunia.stages[1..5].
+// lane (boleh kosong) = lebar layar => [kiri, kanan], jalur kapal dan kendaraan di tempat itu.
 // miniFrom = level pertama yang punya bos kecil.
 export function makeLevels(worlds, { miniFrom = 1 } = {}) {
   const COUNT = worlds.length * STAGES;
@@ -17,8 +18,8 @@ export function makeLevels(worlds, { miniFrom = 1 } = {}) {
     const world = worlds[Math.floor(i / STAGES)];
     const stage = i % STAGES + 1;
     const type = stage === 3 ? world.mission : stage === 5 ? 'boss' : 'fly';
-    const { place, enemies, minis, hazards } = { place: world.id, ...world, ...world.stages?.[stage] };
-    return { i, label: labelOf(i), world, place, stage, type, enemies, hazards, miniKinds: minis, goal: MISSION_GOALS[type] || GOALS[stage], minis: (i >= miniFrom && MINIS[stage]) || [] };
+    const { place, enemies, minis, hazards, lane } = { place: world.id, ...world, ...world.stages?.[stage] };
+    return { i, label: labelOf(i), world, place, stage, type, enemies, hazards, lane, miniKinds: minis, goal: MISSION_GOALS[type] || GOALS[stage], minis: (i >= miniFrom && MINIS[stage]) || [] };
   }
   // done = { '1-1': 2, ... } berapa kali setiap level selesai. Level terbuka kalau level sebelumnya sudah selesai.
   const isOpen = (i, done, all = false) => all || i === 0 || Boolean(done[labelOf(i)]) || Boolean(done[labelOf(i - 1)]);

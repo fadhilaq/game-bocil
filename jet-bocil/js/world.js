@@ -2,7 +2,11 @@
 import { makeRules } from '../../shared/js/flight/world.js';
 import { LEVELS } from './levels.js';
 
-export const ENEMIES = {
+// Ukuran semua gambar dan sasarannya. Hanya raja yang memakai ukuran penuh, supaya terasa besar.
+export const SIZES = { player: 0.72, enemy: 0.72, giant: 0.85, shot: 0.6 };
+export const sizeOf = kind => (kind === 'boss' || !('r' in KINDS[kind]) ? 1 : KINDS[kind].big ? SIZES.giant : SIZES.enemy);
+
+const KINDS = {
   drone: { hp: 2, r: 25, speed: 1.15, sway: 18, move: 'drift' },
   fighter: { hp: 3, r: 30, speed: 1.05, sway: 36, move: 'drift', shoot: 'aim' },
   heli: { hp: 4, r: 32, speed: 0.85, sway: 0, move: 'cross', shoot: 'aim' },
@@ -31,6 +35,8 @@ export const ENEMIES = {
   mothership: { plan: ['crew', 'beam', 'fan', 'rain'], crew: 'satellite' },
 };
 
+export const ENEMIES = Object.fromEntries(Object.entries(KINDS).map(([kind, own]) => [kind, own.r ? { ...own, r: own.r * sizeOf(kind) } : own]));
+
 const HAZARDS = {
   storm: { r: 32, speed: 0.95, sway: 16 },
   zeppelin: { r: 32, speed: 0.8, sway: 22 },
@@ -41,6 +47,6 @@ const HAZARDS = {
 
 // Soal dibuat jarang: hatinya lima, peti soal datang setiap 34 detik. Hadiah dari raksasa kecil langsung didapat.
 export const RULES = makeRules({
-  hearts: 5, levelAt: LEVELS.levelAt, enemies: ENEMIES, hazards: HAZARDS, armed: true, rush: 0.85, spread: 1.9, party: 7,
+  hearts: 5, levelAt: LEVELS.levelAt, enemies: ENEMIES, hazards: HAZARDS, armed: true, rush: 0.85, spread: 1.9, party: 7, sizes: SIZES, reach: 18,
   guns: { every: 0.17, speed: 760 }, missiles: { every: 2.2, power: 4, speed: 470 }, gifts: { first: 16, every: 34, bonus: true },
 });

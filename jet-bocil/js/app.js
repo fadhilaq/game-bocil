@@ -14,7 +14,7 @@ import { ENEMIES, RULES } from './world.js';
 const effects = {
   pop({ kind, model, x, y }, view) {
     const size = ['ship', 'sub'].includes(model) ? 1.3 : model === 'drone' ? 0.75 : 1;
-    if (!CHAIN[kind]) { view.burst(x, y, size, ENEMIES[model]); boom(size > 1 ? size : 0.9); return; }
+    if (!CHAIN[kind]) { view.burst(x, y, size * 0.8, ENEMIES[model]); boom(size > 1 ? size : 0.9); return; }
     view.chain(x, y, model, kind);
     for (const [at, , , size] of CHAIN[kind]) boom(size, at);
   },

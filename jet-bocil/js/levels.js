@@ -2,6 +2,12 @@
 // Urutan dan kuncinya diatur di shared/js/flight/levels.js. Setiap level punya tempat (terrain.js) dan mesin perang sendiri; musuh pertama adalah yang paling sering datang.
 import { makeLevels } from '../../shared/js/flight/levels.js';
 
+// Jalur kapal dan kendaraan, supaya tidak berjalan di atas batu, es atau dermaga yang ada di tepi medannya (terrain.js).
+// photo = jarak dari tengah gambar jadi; shore = lebar tepi untuk tempat yang digambar.
+const photo = (left, right) => w => [w / 2 - left, w / 2 + right];
+export const shore = w => Math.max(54, w * 0.16);
+const between = w => [shore(w), w - shore(w)];
+
 export const WORLDS = [
   {
     id: 'air', icon: 'fighter', boss: 'fortress', mission: 'rescue', hazards: ['storm', 'mine'], friends: ['capsule'],
@@ -16,7 +22,7 @@ export const WORLDS = [
   {
     id: 'ground', icon: 'tank', boss: 'colossus', mission: 'rescue', hazards: ['zeppelin', 'mine'], friends: ['capsule'],
     stages: {
-      1: { place: 'desert', enemies: ['tank', 'fighter', 'heli'], minis: ['megatank'] },
+      1: { place: 'desert', lane: photo(220, 200), enemies: ['tank', 'fighter', 'heli'], minis: ['megatank'] },
       2: { place: 'snow', enemies: ['launcher', 'tank', 'heli'], minis: ['howitzer'] },
       3: { place: 'volcano', enemies: ['drone', 'drone', 'heli'], minis: [] },
       4: { place: 'forest', enemies: ['cannon', 'launcher', 'heli'], minis: ['megatank', 'howitzer'] },
@@ -26,10 +32,10 @@ export const WORLDS = [
   {
     id: 'water', icon: 'ship', boss: 'leviathan', mission: 'rescue', hazards: ['storm', 'spout'], friends: ['capsule'],
     stages: {
-      1: { place: 'sea', enemies: ['boat', 'ship', 'heli'], minis: ['battleship'] },
-      2: { place: 'ice', enemies: ['sub', 'boat', 'drone'], minis: ['megasub'] },
+      1: { place: 'sea', lane: photo(165, 265), enemies: ['boat', 'ship', 'heli'], minis: ['battleship'] },
+      2: { place: 'ice', lane: between, enemies: ['sub', 'boat', 'drone'], minis: ['megasub'] },
       3: { place: 'squall', enemies: ['drone', 'drone', 'heli'], minis: [] },
-      4: { place: 'harbor', enemies: ['ship', 'boat', 'fighter'], minis: ['megasub', 'battleship'] },
+      4: { place: 'harbor', lane: between, enemies: ['ship', 'boat', 'fighter'], minis: ['megasub', 'battleship'] },
       5: { place: 'deep', enemies: ['boat', 'sub', 'heli'], minis: ['battleship'] },
     },
   },

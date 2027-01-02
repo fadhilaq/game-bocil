@@ -6,7 +6,7 @@ import { nozzlesOf } from './camo.js';
 import { JETS } from './jets.js';
 import { dress, draw, sizeSprites } from './sprites.js';
 import { LOOP, SKIES, loadPhoto, makeTerrain } from './terrain.js';
-import { ENEMIES } from './world.js';
+import { ENEMIES, SIZES, sizeOf } from './world.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // Menara yang selalu mengarah ke jet pemain: [gambar, x, y, ukuran] dari tengah kendaraannya.
@@ -33,13 +33,13 @@ export function makeView(canvas) {
 
   // Bayangan jatuh ke kanan bawah; makin tinggi terbangnya, makin jauh bayangannya.
   const shade = (name, x, y, low, look) => (low || !sky.empty) && draw(ctx, name, x + (low ? 5 : 26), y + (low ? 7 : 40), { ...look, size: look.size * (low ? 1 : 0.82), alpha: low ? 0.4 : 0.26, shadow: true });
-  function machine(name, x, y, t, p, look = {}) {
+  function machine(name, x, y, t, p, look) {
     const low = ENEMIES[name]?.low;
-    shade(name, x, y, low, { size: 1, ...look });
+    shade(name, x, y, low, look);
     draw(ctx, name, x, y, look);
     const { size = 1, alpha = 1 } = look;
     for (const [part, dx, dy, k] of TURRETS[name] || []) draw(ctx, part, x + dx * size, y + dy * size, { size: k * size, alpha, turn: aim(x + dx, y + dy, p) });
-    for (const [dx, dy, k] of ROTORS[name] || []) draw(ctx, 'rotor', x + dx, y + dy, { size: k * size, alpha, turn: calm.matches ? 0 : t * 9 });
+    for (const [dx, dy, k] of ROTORS[name] || []) draw(ctx, 'rotor', x + dx * size, y + dy * size, { size: k * size, alpha, turn: calm.matches ? 0 : t * 9 });
   }
 
   return {
@@ -52,7 +52,7 @@ export function makeView(canvas) {
     // Raksasa: bangkainya tetap tampak selama ledakan berantai.
     chain(x, y, model, chain) {
       const name = model === 'boss' ? king : model;
-      const size = model === 'boss' ? 1.1 : 1;
+      const size = model === 'boss' ? 1.1 : sizeOf(model);
       blasts.wreck(x, y, (c, w, alpha) => draw(c, name, w.x, w.y, { size: size * (1 - w.age * 0.035), alpha, turn: w.age * (ENEMIES[name]?.low ? 0 : 0.05) }), CHAIN[chain], ENEMIES[name]?.low);
     },
     paint(world, dt) {
@@ -80,8 +80,8 @@ export function makeView(canvas) {
         const turn = low ? 0 : e.baseX == null && ['fighter', 'raider'].includes(e.kind) ? aim(0, 0, { x: e.vx, y: e.vy }) : Math.sin(e.age * 1.7) * (boss ? 0.02 : 0.07);
         if (beamOf(e)) beams(ctx, e, t);
         if (boss || e.mini) glow(ctx, e, t);
-        machine(name, e.x, e.y, t, p, { size: (boss ? 1.1 : 1) * (e.hit ? 1.025 : 1), turn });
-        if (e.armor) draw(ctx, e.armor > 1 ? 'armor' : 'armor-cracked', e.x, e.y, { size: (e.r + 24) / 50 });
+        machine(name, e.x, e.y, t, p, { size: (boss ? 1.1 : sizeOf(e.kind)) * (e.hit ? 1.025 : 1), turn });
+        if (e.armor) draw(ctx, e.armor > 1 ? 'armor' : 'armor-cracked', e.x, e.y, { size: (e.r + 17) / 50 });
         if (boss || e.mini) meter(ctx, e.x, e.y + e.r + (boss ? 40 : 30), e.hp / e.max, boss ? 75 : 46, e.angry, METER);
       };
       order.filter(o => o.low).forEach(paintEnemy);
@@ -96,28 +96,28 @@ export function makeView(canvas) {
       for (const f of world.friends) friend(ctx, draw, f, f.n === needed(world), t);
       order.filter(o => !o.low).forEach(paintEnemy);
       blasts.wrecks(ctx);
-      for (const b of world.bones) draw(ctx, 'bullet', b.x, b.y, { turn: Math.atan2(b.vx, rules.guns.speed) });
-      for (const m of world.missiles) { draw(ctx, 'missile', m.x, m.y, { size: 0.85, turn: Math.atan2(m.vx, -m.vy) }); if (dt) blasts.trail(m.x - m.vx * 0.05, m.y - m.vy * 0.05); }
+      for (const b of world.bones) draw(ctx, 'bullet', b.x, b.y, { size: 0.8, turn: Math.atan2(b.vx, rules.guns.speed) });
+      for (const m of world.missiles) { draw(ctx, 'missile', m.x, m.y, { size: 0.66, turn: Math.atan2(m.vx, -m.vy) }); if (dt) blasts.trail(m.x - m.vx * 0.05, m.y - m.vy * 0.05); }
       // Raksasa yang hampir kalah mengeluarkan asap dan api kecil.
       smokeIn -= dt;
       if (smokeIn <= 0) { smokeIn = 0.13; for (const e of world.enemies) if ((e.mini || e.kind === 'boss') && e.hp < e.max * 0.5) blasts.smoke(e.x + (Math.random() - 0.5) * e.r * 1.5, e.y + (Math.random() - 0.5) * e.r, e.kind === 'boss' ? 0.6 : 0.42); }
 
       for (const s of world.stars) draw(ctx, 'star', s.x, s.y, { size: 0.74, turn: Math.sin(t * 3 + s.x) * 0.25 });
-      for (const s of world.shots) draw(ctx, 'shot', s.x, s.y, { size: 1 + Math.sin(s.age * 6) * 0.05 });
+      for (const s of world.shots) draw(ctx, 'shot', s.x, s.y, { size: SIZES.shot * (1 + Math.sin(s.age * 6) * 0.05) });
       for (const g of world.gifts) if (g.free) { draw(ctx, 'field', g.x, g.y, { size: 0.95 }); draw(ctx, g.power, g.x, g.y, { size: 0.72 }); } else draw(ctx, 'gift', g.x, g.y, { size: 1 + Math.sin(g.age * 4) * 0.04, turn: Math.sin(g.age * 1.2) * 0.1 });
 
       // Berkedip lembut selama aman setelah menabrak.
       const blink = p.safe && !calm.matches && p.hearts > 0 ? 0.75 + Math.sin(t * 9) * 0.2 : 1;
       ctx.save();
-      shade('jet', p.x, p.y, false, { size: 1, turn: p.tilt });
+      shade('jet', p.x, p.y, false, { size: SIZES.player, turn: p.tilt });
       ctx.translate(p.x, p.y);
       ctx.rotate(p.tilt);
-      ctx.scale(1 - Math.abs(p.tilt) * 0.5, 1); // miring saat berbelok
+      ctx.scale(SIZES.player * (1 - Math.abs(p.tilt) * 0.5), SIZES.player); // miring saat berbelok
       flames(ctx, nozzles, calm.matches ? 0 : t);
       draw(ctx, 'jet', 0, 0, { alpha: blink });
       ctx.restore();
-      if (p.hearts === 1 && !smokeIn && dt) blasts.smoke(p.x, p.y + 50, 0.3);
-      if (powers.shield) draw(ctx, 'field', p.x, p.y, { size: 1.9 + Math.sin(t * 4) * 0.04, alpha: powers.shield < 3 ? 0.5 + Math.sin(t * 8) * 0.25 : 0.95 });
+      if (p.hearts === 1 && !smokeIn && dt) blasts.smoke(p.x, p.y + 36, 0.25);
+      if (powers.shield) draw(ctx, 'field', p.x, p.y, { size: 1.9 * SIZES.player + Math.sin(t * 4) * 0.04, alpha: powers.shield < 3 ? 0.5 + Math.sin(t * 8) * 0.25 : 0.95 });
       blasts.paint(ctx);
       for (const l of world.letters) letter(ctx, l, { fill: '#eef3f7' });
       ctx.setTransform(scale, 0, 0, scale, 0, 0);

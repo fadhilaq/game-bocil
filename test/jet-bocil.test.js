@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { LEVELS, WORLDS } from '../jet-bocil/js/levels.js';
-import { ENEMIES, RULES } from '../jet-bocil/js/world.js';
+import { ENEMIES, RULES, sizeOf } from '../jet-bocil/js/world.js';
 import { RULES as PUPFIGHT } from '../pupfight/js/world.js';
 import { SHOP } from '../jet-bocil/js/shop.js';
 import { BACKUP } from '../jet-bocil/js/backup.js';
@@ -99,7 +99,7 @@ test('each boss fights in its own way, and the one on the ground cannot be bumpe
 test('every painted ground belongs to a place and is small enough for a phone', () => {
   for (const place of Object.keys(PHOTOS)) {
     assert.ok(SKIES[place], place);
-    assert.ok(readFileSync(new URL(`../jet-bocil/img/${place}.webp`, import.meta.url)).length < 300000, place);
+    assert.ok(readFileSync(new URL(`../jet-bocil/img/${PHOTOS[place].file || place}.webp`, import.meta.url)).length < 300000, place);
   }
 });
 
@@ -189,5 +189,31 @@ test('gambar jadi untuk mesin dan jet ada, kecil, dan punya gambar cadangan', ()
       assert.ok(file.length < 150_000, `${name} terlalu besar`);
       assert.ok(drawn[name], `${name} tanpa gambar cadangan`);
     }
+  }
+});
+
+test('kapal dan tank tetap di jalurnya, di semua lebar layar', () => {
+  for (const w of [290, 400, 640, 1100]) {
+    for (let i = 0; i < 20; i++) {
+      const { lane } = LEVELS.levelAt(i);
+      if (!lane) continue;
+      const world = newWorld(RULES, { level: i, w });
+      const [from, to] = lane(w);
+      for (let t = 0; t < 3000; t++) {
+        world.player.safe = 9;
+        world.enemyIn = Math.min(world.enemyIn, 0.3);
+        if (t === 600) world.got = world.goal * 0.8;
+        step(world, 1 / 30);
+        for (const e of world.enemies) if (ENEMIES[e.kind].move === 'ground') assert.ok(e.x - e.r >= from - 1 && e.x + e.r <= to + 1, `${e.kind} ${i} ${w}: ${e.x}`);
+      }
+    }
+  }
+});
+
+test('hanya raja yang berukuran penuh', () => {
+  assert.equal(sizeOf('boss'), 1);
+  for (const { boss, stages } of WORLDS) {
+    assert.equal(sizeOf(boss), 1);
+    for (const { enemies, minis } of Object.values(stages)) for (const kind of [...enemies, ...minis]) assert.ok(sizeOf(kind) < 0.9, kind);
   }
 });

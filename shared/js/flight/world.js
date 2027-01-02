@@ -23,8 +23,9 @@ const PACE = [{ speed: 64, every: 1.15, hazard: 2.7, shoot: 5.4, shot: 125, most
 //   low = berada jauh di bawah pesawat, jadi tidak bisa ditabrak. big = tenaganya saat menjadi bos kecil; tanpa itu, musuh biasa diperbesar.
 // hearts = banyaknya hati pesawat. guns: jeda dan laju tembakan. missiles: peluru kendali yang mengejar musuh sendiri, { every, power, speed }.
 // rush dan spread = pengali jeda antara musuh dan antara rintangan.
+// sizes = ukuran pesawat pemain dan peluru musuh (1 = bawaan). reach = seberapa jauh di luar tepi musuh sebuah tembakan masih kena.
 // armed = tetap menembak di misi penyelamatan. gifts.bonus = bos kecil memberi hadiah yang langsung didapat tanpa soal.
-export const makeRules = own => ({ hearts: HEARTS, guns: { every: 0.27, speed: 560 }, missiles: null, armed: false, rush: 1, spread: 1, party: 5, ...own, gifts: { first: 8, every: 13, bonus: false, ...own.gifts } });
+export const makeRules = own => ({ hearts: HEARTS, guns: { every: 0.27, speed: 560 }, missiles: null, armed: false, rush: 1, spread: 1, party: 5, reach: 10, ...own, sizes: { player: 1, shot: 1, ...own.sizes }, gifts: { first: 8, every: 13, bonus: false, ...own.gifts } });
 
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
@@ -67,12 +68,16 @@ function enemyKind(world, rng) {
   return roll < easy ? first : roll < (1 + easy) / 2 ? second : third;
 }
 
+// Bagian layar yang boleh dilewati kapal dan kendaraan [kiri, kanan], supaya tidak berjalan di atas batu atau dermaga. Diatur lewat `lane` di daftar level.
+const laneOf = world => { const [a, b] = world.level.lane?.(world.w) || [0, world.w]; return [Math.max(0, a), Math.min(world.w, b)]; };
+
 function addEnemy(world, rng) {
   const { w } = world;
   const fire = world.level.type === 'fire';
   const kind = fire ? 'fire' : enemyKind(world, rng);
   const { hp, r, speed, sway, move } = world.rules.enemies[kind];
   const v = speedOf(world) * speed * (0.85 + rng() * 0.3);
+  const [from, to] = move === 'ground' ? laneOf(world) : [0, w];
   const e = { kind, hp, max: hp, r, vy: v, vx: 0, phase: rng() * 6, hit: 0, age: 0, armor: 0, shootIn: 0.9 + rng() * 1.6 };
   // Musuh yang lebih kuat terbungkus gelembung, yang harus pecah dulu.
   const { i } = world.level;
@@ -82,7 +87,11 @@ function addEnemy(world, rng) {
     Object.assign(e, { x: left ? -40 : w + 40, y: 80 + rng() * 220, vx: (left ? 1 : -1) * v, vy: v * 0.55 });
   } else {
     const margin = r + sway + 6;
-    e.baseX = margin + rng() * (w - margin * 2);
+    const spot = () => from + margin + rng() * Math.max(0, to - from - margin * 2);
+    e.baseX = spot();
+    // Di jalur yang sempit, kapal tidak masuk tepat di atas kapal lain.
+    const crowded = () => world.enemies.some(o => o.vy === GROUND && o.y < 30 + o.r && Math.abs(o.x - e.baseX) < o.r + r);
+    if (world.level.lane && move === 'ground') for (let n = 0; n < 12 && crowded(); n++) e.baseX = spot();
     // Separuh api menyala di dekat jalur pesawat, supaya selalu ada yang terjangkau.
     if (fire && rng() < 0.5) e.baseX = clamp(world.player.x + (rng() - 0.5) * 60, margin, w - margin);
     if (move === 'ground') e.vy = GROUND;
@@ -270,13 +279,13 @@ function attack(world, e, dt, events) {
 
 // Peluru kendali meluncur sendiri, lalu berbelok ke musuh terdekat di depannya. Saat tembakan tiga menyala, dua sekaligus.
 function flyMissiles(world, dt, events) {
-  const { player: p, rules: { missiles: kind } } = world;
+  const { player: p, rules: { missiles: kind, sizes } } = world;
   const ahead = y => world.enemies.filter(e => !e.gone && e.y > 0 && e.y < y);
   world.missileIn -= dt;
   if (world.missileIn <= 0 && world.phase !== 'party' && throws(world) && ahead(p.y - 90).length) {
     world.missileIn = kind.every;
     world.side = -(world.side || 1);
-    for (const side of world.powers.triple ? [-1, 1] : [world.side]) world.missiles.push({ x: p.x + side * 30, y: p.y, vx: side * 90, vy: -120, power: kind.power, age: 0 });
+    for (const side of world.powers.triple ? [-1, 1] : [world.side]) world.missiles.push({ x: p.x + side * 30 * sizes.player, y: p.y, vx: side * 90, vy: -120, power: kind.power, age: 0 });
     events.push({ type: 'launch', x: p.x, y: p.y });
   }
   for (const m of world.missiles) {
@@ -352,7 +361,7 @@ export function step(world, dt, rng = Math.random) {
   world.fireIn -= dt;
   if (world.fireIn <= 0 && world.phase !== 'party' && throws(world)) {
     world.fireIn = rules.guns.every;
-    for (const vx of powers.triple ? [-130, 0, 130] : [0]) world.bones.push({ x: p.x, y: p.y - 46, vx, spin: world.t * 9 });
+    for (const vx of powers.triple ? [-130, 0, 130] : [0]) world.bones.push({ x: p.x, y: p.y - 46 * rules.sizes.player, vx, spin: world.t * 9 });
   }
   for (const b of world.bones) { b.x += b.vx * dt; b.y -= rules.guns.speed * dt; b.spin += 9 * dt; if (b.y < -20) b.gone = true; }
   if (rules.missiles) flyMissiles(world, dt, events);
@@ -398,7 +407,8 @@ export function step(world, dt, rng = Math.random) {
     } else if (e.mini) {
       e.y = Math.min(190, e.y + 80 * dt);
       e.x += e.vx * dt;
-      if ((e.x < 70 && e.vx < 0) || (e.x > world.w - 70 && e.vx > 0)) e.vx *= -1;
+      const [from, to] = kindOf(world, e).low ? laneOf(world) : [0, world.w];
+      if ((e.x < from + 70 && e.vx < 0) || (e.x > to - 70 && e.vx > 0)) e.vx *= -1;
     } else {
       e.y += e.vy * (e.beam && e.vy > GROUND ? 0.4 : 1) * dt;
       if (e.baseX != null) e.x = e.baseX + Math.sin(e.age * 1.6 + e.phase) * world.rules.enemies[e.kind].sway;
@@ -409,7 +419,7 @@ export function step(world, dt, rng = Math.random) {
     if (world.phase !== 'party' && p.hearts > 0 && !p.safe && !powers.shield && beamHits(e, p)) hurt(world, events);
     // Sasarannya sedikit lebih besar daripada gambarnya, dan pesawatnya sedikit lebih kecil.
     for (const b of [...world.bones, ...world.missiles]) {
-      if (b.gone || e.gone || e.y < -20 || !near(b, e, e.r + 10)) continue;
+      if (b.gone || e.gone || e.y < -20 || !near(b, e, e.r + rules.reach)) continue;
       b.gone = true;
       e.hit = 0.15;
       if (e.armor) {
@@ -421,7 +431,7 @@ export function step(world, dt, rng = Math.random) {
       if (e.hp <= 0) pop(world, e, events, rng);
       else events.push({ type: b.power ? 'blast' : 'hit', x: b.x, y: b.y });
     }
-    if (e.gone || world.phase === 'party' || p.hearts <= 0 || kindOf(world, e).low || !near(p, e, e.r + (world.pace ? 16 : 12))) continue;
+    if (e.gone || world.phase === 'party' || p.hearts <= 0 || kindOf(world, e).low || !near(p, e, e.r + (world.pace ? 16 : 12) * rules.sizes.player)) continue;
     if (powers.shield) { if (e.kind !== 'boss' && !e.mini) pop(world, e, events, rng); continue; }
     if (p.safe) continue;
     if (e.kind !== 'boss' && !e.mini && e.kind !== 'fire') pop(world, e, events, rng, false);
@@ -433,7 +443,7 @@ export function step(world, dt, rng = Math.random) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     if (s.y > H + 30 || s.x < -30 || s.x > world.w + 30) { s.gone = true; continue; }
-    if (world.phase === 'party' || p.hearts <= 0 || !near(s, p, powers.shield ? 62 : 26)) continue;
+    if (world.phase === 'party' || p.hearts <= 0 || !near(s, p, powers.shield ? 62 * rules.sizes.player : 13 * rules.sizes.player + 13 * rules.sizes.shot)) continue;
     if (powers.shield) { s.gone = true; events.push({ type: 'block', x: s.x, y: s.y }); } else if (!p.safe) { s.gone = true; hurt(world, events); }
   }
 

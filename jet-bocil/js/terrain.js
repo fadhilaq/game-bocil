@@ -1,3 +1,5 @@
+import { shore } from './levels.js';
+
 // Medan perang dilihat dari atas. Setiap tempat digambar sekali ke satu kanvas yang berulang, lalu hanya digeser, jadi ringan di ponsel lama.
 export const LOOP = 1000;
 const TAU = Math.PI * 2;
@@ -38,32 +40,32 @@ export const SKIES = {
 };
 
 // Medan dari gambar jadi di img/: persegi, dan tepi atas dan bawahnya bersambung. dark = seberapa gelap dibuat, supaya jet dan peluru tetap jelas.
-// middle = layar sempit memakai bagian tengahnya, misalnya karena ada sungai; tanpa itu, kedua sisinya yang didekatkan.
-// inset = piksel tepi yang dibuang dulu di layar sempit, misalnya supaya lautnya lebih lebar daripada pantainya.
+// Layar sempit hanya memperlihatkan bagian tengahnya; batu di tepinya dihindari kapal dan tank lewat `lane` di levels.js.
+// sides = di layar sempit kedua sisi gambar didekatkan, supaya isi tepinya tetap terlihat. file = memakai gambar tempat lain.
 // Tempat yang belum punya gambar digambar oleh DETAILS di bawah.
-export const PHOTOS = { hills: { dark: 0.08, middle: true }, desert: { dark: 0.24 }, sea: { dark: 0.06, inset: 120 }, stars: { dark: 0 } };
+export const PHOTOS = { hills: { dark: 0.08 }, desert: { dark: 0.24 }, sea: { dark: 0 }, squall: { dark: 0.34, file: 'deep' }, deep: { dark: 0.08 }, stars: { dark: 0, sides: true } };
 const photos = {};
 // Gambar dimuat saat tempatnya pertama kali dibuka; done dipanggil setelah siap. Sebelum itu, atau kalau gagal, dipakai medan gambaran.
 export function loadPhoto(place, done) {
   if (!(place in PHOTOS) || photos[place]) return;
   const img = photos[place] = new Image();
-  img.src = new URL(`../img/${place}.webp`, import.meta.url).href;
+  img.src = new URL(`../img/${PHOTOS[place].file || place}.webp`, import.meta.url).href;
   img.decode().then(() => { img.ready = true; done(); }, () => {});
 }
-function photoTile(ctx, img, w, { dark, middle, inset = 0 }) {
+function photoTile(ctx, img, w, { dark, sides }) {
   const k = img.width / Math.max(LOOP, w); // piksel gambar untuk setiap satuan dunia
   const tall = LOOP / Math.max(LOOP, w) * img.height;
-  if (middle || w > LOOP * 0.8) ctx.drawImage(img, (img.width - w * k) / 2, 0, w * k, tall, 0, 0, w, LOOP);
+  if (!sides || w > LOOP * 0.8) ctx.drawImage(img, (img.width - w * k) / 2, 0, w * k, tall, 0, 0, w, LOOP);
   else {
-    // Layar sempit: sisi kiri dan kanan gambar didekatkan dan disambung lembut di tengah, jadi batu dan pohon di tepi tetap terlihat.
+    // Layar sempit: sisi kiri dan kanan gambar didekatkan dan disambung lembut di tengah, jadi planet di tepi tetap terlihat.
     const soft = 130;
     const half = w / 2 + soft / 2;
-    ctx.drawImage(img, inset, 0, half * k, img.height, 0, 0, half, LOOP);
+    ctx.drawImage(img, 0, 0, half * k, img.height, 0, 0, half, LOOP);
     const right = document.createElement('canvas');
     right.width = Math.ceil(half * k);
     right.height = img.height;
     const r = right.getContext('2d');
-    r.drawImage(img, right.width - img.width + inset, 0);
+    r.drawImage(img, right.width - img.width, 0);
     const fade = r.createLinearGradient(0, 0, soft * k, 0);
     fade.addColorStop(0, '#0000'); fade.addColorStop(1, '#000');
     r.globalCompositeOperation = 'destination-in';
@@ -218,27 +220,36 @@ const DETAILS = {
     scatter(5, k => crater(ctx, 15 + k * 14, '#2b2a20', '#6a6650'));
     trees(scatter, 230, ['#1b3326', '#2b4a36', '#4f7350'], ctx);
   },
-  ice({ ctx, scatter }) {
+  ice({ ctx, w, at, rng, scatter }) {
     waves(ctx, scatter, 90, ['#d2eef866', '#8fc4d644']);
-    scatter(26, (k, i) => {
-      const r = 20 + k * 46;
+    // Bongkahan besar hanya di tepi, di luar jalur kapal.
+    for (let i = 0; i < 30; i++) {
+      const k = rng();
+      const edge = shore(w);
+      const r = Math.min(edge * 0.62, 16 + k * 46);
+      const x = rng() * Math.max(4, edge - r);
+      at(i % 2 ? w - x : x, rng() * LOOP, () => floe(r, i));
+    }
+    scatter(40, (k, i) => floe(2 + k * 5, i));
+    function floe(r, i) {
       const sides = Array.from({ length: 8 }, (_, n) => { const a = n / 8 * TAU + i; const d = r * (0.72 + (n * 5 + i) % 4 * 0.1); return [Math.cos(a) * d, Math.sin(a) * d * 0.8]; });
       for (const [dy, color] of [[7, '#123646'], [3, '#6fa9be'], [0, '#c4dbe5']]) { ctx.fillStyle = color; ctx.beginPath(); sides.forEach(([x, y]) => ctx.lineTo(x, y + dy)); ctx.closePath(); ctx.fill(); }
       ctx.strokeStyle = '#7fb0c488'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.1); ctx.lineTo(0, r * 0.1); ctx.lineTo(r * 0.4, -r * 0.2); ctx.stroke();
-    });
+    }
   },
   squall({ ctx, w, scatter }) {
     for (let y = 30; y < LOOP; y += 77) { ctx.strokeStyle = '#4c6c7c55'; ctx.lineWidth = 9; ctx.beginPath(); for (let x = -20; x <= w + 20; x += 12) ctx.lineTo(x, y + Math.sin(x / 46 + y) * 11); ctx.stroke(); ctx.strokeStyle = '#a8c4d055'; ctx.lineWidth = 2; ctx.stroke(); }
     waves(ctx, scatter, 150, ['#d5e6ee88', '#6d93a555']);
   },
   harbor({ ctx, at, scatter, w }) {
+    const dock = shore(w) - 6;
     waves(ctx, scatter, 120, ['#a9d3df66', '#5d9aad44']);
     for (const [side, y] of [[0, 120], [1, 420], [0, 720]]) at(side ? w : 0, y, () => {
       ctx.scale(side ? -1 : 1, 1);
-      ctx.fillStyle = '#00000055'; ctx.fillRect(0, 10, w * 0.3 + 8, 84);
-      ctx.fillStyle = '#5b6068'; ctx.fillRect(0, 0, w * 0.3, 84);
-      ctx.strokeStyle = '#d9a42a'; ctx.lineWidth = 3; ctx.strokeRect(-6, 4, w * 0.3 + 2, 76);
-      ['#8a3a2c', '#2f5f7c', '#6f7a3c', '#8a6a2c'].forEach((color, i) => { ctx.save(); ctx.translate(8 + (i % 2) * 34, 12 + Math.floor(i / 2) * 34); building(ctx, 28, 24, color); ctx.restore(); });
+      ctx.fillStyle = '#00000055'; ctx.fillRect(0, 10, dock + 8, 84);
+      ctx.fillStyle = '#5b6068'; ctx.fillRect(0, 0, dock, 84);
+      ctx.strokeStyle = '#d9a42a'; ctx.lineWidth = 3; ctx.strokeRect(-6, 4, dock + 2, 76);
+      ['#8a3a2c', '#2f5f7c', '#6f7a3c', '#8a6a2c'].forEach((color, i) => { ctx.save(); ctx.translate(dock - 34 - (i % 2) * 34, 12 + Math.floor(i / 2) * 34); building(ctx, 28, 24, color); ctx.restore(); });
     });
   },
   deep({ ctx, scatter, blob }) {
