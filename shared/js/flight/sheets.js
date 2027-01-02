@@ -1,5 +1,7 @@
 // Gambar SVG untuk canvas. Setiap gambar disiapkan sekali pada ukuran layar, jadi menggambarnya ringan di ponsel lama.
 // pictures: { nama: [lebar, tinggi, isi SVG] }. line dan width = garis tepi bawaan.
+// Isi keempat (boleh kosong) = alamat gambar jadi, misalnya webp, yang dipakai menggantikan isi SVG-nya kalau berhasil dimuat.
+// Isi kelima = tambahan SVG di atas gambar jadi itu, hanya untuk tombol dan kartu, misalnya menara tank yang di canvas digambar terpisah.
 // shadows = siapkan juga bayangannya (gambar yang sama, seluruhnya hitam).
 
 // Setiap gambar memakai nama gradasi sendiri; kalau sama, warnanya hilang saat gambar pertama sedang disembunyikan.
@@ -20,9 +22,18 @@ export function makeSheets(pictures, { line, width = 3, shadows = false }) {
     return ownIds(`<svg xmlns="http://www.w3.org/2000/svg" class="pic" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><g stroke="${line}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`);
   };
 
-  async function load(name) {
-    const [w, h] = pictures[name];
+  async function load(name, ready) {
+    const [w, h, , photo, extra = ''] = pictures[name];
+    if (ready) return { img: ready, w, h };
     const img = new Image(w, h);
+    if (photo) {
+      img.src = photo;
+      try {
+        await img.decode();
+        pictures[name][2] = `<image href="${photo}" width="${w}" height="${h}"/>${extra}`;
+        return { img, w, h };
+      } catch { /* dipakai isi SVG-nya */ }
+    }
     img.src = `data:image/svg+xml,${encodeURIComponent(svg(name))}`;
     await img.decode().catch(() => {});
     return { img, w, h };
@@ -46,12 +57,13 @@ export function makeSheets(pictures, { line, width = 3, shadows = false }) {
     Object.values(sheets).forEach(prepare);
   }
 
+  // ready = gambar atau canvas yang sudah jadi, untuk isi SVG yang sama.
   // Mengganti isi sebuah gambar, misalnya pesawat yang dihias. Kalau diganti cepat-cepat, yang terakhir dipilih yang dipakai.
   const turns = {};
-  async function redraw(name, body) {
+  async function redraw(name, body, ready) {
     const mine = turns[name] = (turns[name] || 0) + 1;
     pictures[name][2] = body;
-    const s = await load(name);
+    const s = await load(name, ready);
     if (mine !== turns[name]) return;
     if (scale) prepare(s);
     sheets[name] = s;

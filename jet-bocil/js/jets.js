@@ -52,11 +52,11 @@ export const WEAPONS = {
   plasma: { shot: ['#9a2cf0', '#d98bff', '#fdf2ff'], missile: ['#4c2380', '#c48cf2', '#54f0e0'] },
 };
 
-const BLOBS = [
+export const BLOBS = [
   'M8 92q10-12 22-6t16-4 4 14-18 12-28-2zM70 50q8-8 16 2t18 14-6 12-18-8-14-14zM52 14q10 4 16 0t2 14-14 6zM84 92q12-6 24 0t12 8-22 8-18-8zM44 104q10-4 14 6t16 6-4 14-20 0-10-24z',
   'M22 76q8-10 18-4t10 12-16 6-16-8zM54 58q10-6 16 4t-2 14-16-2-4-14zM92 74q10 0 14 10t-10 4-12-8zM54 34q8-4 14 4t-6 12-12-6zM30 112q8-6 14 2t-6 14-14-4zM76 112q8-8 16 0t-4 14-14-2z',
 ];
-const STRIPES = 'M44 30l18 7 18-7-18 13zM42 48l20 8 20-8-20 15zM6 84l34-8-28 14zM118 84l-34-8 28 14zM20 70l26-4-22 12zM104 70l-26-4 22 12zM42 72l20 8 20-8-20 15zM34 92l28 4 28-4-28 13zM40 108l22 6 22-6-22 14zM8 98l30-8-20 14zM116 98l-30-8 20 14z';
+export const STRIPES = 'M44 30l18 7 18-7-18 13zM42 48l20 8 20-8-20 15zM6 84l34-8-28 14zM118 84l-34-8 28 14zM20 70l26-4-22 12zM104 70l-26-4 22 12zM42 72l20 8 20-8-20 15zM34 92l28 4 28-4-28 13zM40 108l22 6 22-6-22 14zM8 98l30-8-20 14zM116 98l-30-8 20 14z';
 const camoOf = ({ camo, stripes }, clip) => (camo.length ? `<g clip-path="url(#${clip})" stroke="none">${stripes ? `<path d="${STRIPES}" fill="${camo[0]}"/>` : camo.map((c, i) => `<path d="${BLOBS[i]}" fill="${c}"/>`).join('')}</g>` : '');
 
 // Peluru kendali tegak dengan hidung di atas; juga tergantung di bawah sayap.
@@ -93,7 +93,8 @@ export const missileBody = weapon => missile(weapon, 12, 26);
 
 // Gambar barang di rak hanggar.
 const cut = (box, body) => `<svg xmlns="http://www.w3.org/2000/svg" class="pic" viewBox="${box}" aria-hidden="true"><g stroke="#0a0e14" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
-export function shelfPicture(shelf, id, look) {
+export function shelfPicture(shelf, id, look, draw = jetBody) {
   if (shelf === 'weapon') return cut('0 0 76 56', `<g transform="translate(8 8) scale(1.200)">${shotBody(WEAPONS[id])}</g>${missile(WEAPONS[id], 55, 26)}`);
-  return cut(`0 0 ${BOX.join(' ')}`, jetBody({ ...look, [shelf]: id }));
+  const wanted = { ...look, [shelf]: id };
+  return cut(`0 0 ${BOX.join(' ')}`, draw(wanted));
 }

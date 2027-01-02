@@ -2,6 +2,7 @@
 import { BOLT, GROUND, H, beamOf, boltOf, kindOf, needed } from '../../shared/js/flight/world.js';
 import { alarm, beams, friend, glow, letter, makeStage, meter, rain } from '../../shared/js/flight/paint.js';
 import { CHAIN, makeBlasts } from './blast.js';
+import { nozzlesOf } from './camo.js';
 import { JETS } from './jets.js';
 import { dress, draw, sizeSprites } from './sprites.js';
 import { LOOP, SKIES, loadPhoto, makeTerrain } from './terrain.js';
@@ -10,8 +11,8 @@ import { ENEMIES } from './world.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // Menara yang selalu mengarah ke jet pemain: [gambar, x, y, ukuran] dari tengah kendaraannya.
 const TURRETS = {
-  tank: [['turret-tank', 0, -2, 0.95]], ship: [['turret-ship', 0, 34, 0.62], ['turret-ship', 0, -42, 0.62]],
-  megatank: [['turret-big', 0, 0, 1.25]], battleship: [['turret-big', 0, 50, 0.78], ['turret-big', 0, -74, 0.7]], fortress: [['turret-big', -58, 2, 0.6], ['turret-big', 58, 2, 0.6]],
+  tank: [['turret-tank', 0, 0, 1.2]], ship: [['turret-ship', 0, 34, 0.62], ['turret-ship', 0, -42, 0.62]],
+  megatank: [['turret-big', 0, 0, 1.25]], battleship: [['turret-big', 0, 50, 0.78], ['turret-big', 0, -74, 0.7]],
   cannon: [['turret-tank', 0, 0, 1.15]], sub: [], megasub: [['turret-big', 0, -50, 0.55]], leviathan: [['turret-ship', -84, -6, 0.9], ['turret-ship', 84, -6, 0.9]],
 };
 const ROTORS = { heli: [[0, 3, 0.9]] };
@@ -44,7 +45,7 @@ export function makeView(canvas) {
   return {
     fit: stage.fit,
     toWorld: stage.toWorld,
-    wear(look) { nozzles = JETS[look.jet].nozzles; return dress(look); },
+    wear(look) { nozzles = nozzlesOf(look.jet, JETS[look.jet].nozzles); return dress(look); },
     clear: blasts.clear,
     spark: blasts.spark,
     burst: blasts.burst,

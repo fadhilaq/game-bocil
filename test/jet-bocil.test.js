@@ -8,7 +8,8 @@ import { SHOP } from '../jet-bocil/js/shop.js';
 import { BACKUP } from '../jet-bocil/js/backup.js';
 import { pack as packPupfight, unpack as unpackPupfight } from '../pupfight/js/backup.js';
 import { JETS, PAINTS, WEAPONS } from '../jet-bocil/js/jets.js';
-import { hasSprite, itemPicture, svg } from '../jet-bocil/js/sprites.js';
+import { JET_PHOTOS } from '../jet-bocil/js/camo.js';
+import { UNITS, hasSprite, itemPicture, svg } from '../jet-bocil/js/sprites.js';
 import { MACHINES } from '../jet-bocil/js/machines.js';
 import { PHOTOS, SKIES } from '../jet-bocil/js/terrain.js';
 import { TEXT } from '../jet-bocil/js/text.js';
@@ -177,5 +178,16 @@ test('every sentence has a recording (run: tools/make-voice.py)', () => {
     assert.equal(Math.max(...Object.values(index).map(([start, length]) => start + length)), file('bin').length);
     const others = new Set([...voiceLines(lang), ...pupfightLines(lang)]);
     assert.ok(Object.keys(index).every(line => !others.has(line)));
+  }
+});
+
+test('gambar jadi untuk mesin dan jet ada, kecil, dan punya gambar cadangan', () => {
+  for (const [names, drawn] of [[Object.keys(UNITS), MACHINES], [Object.keys(JET_PHOTOS), JETS]]) {
+    for (const name of names) {
+      const file = readFileSync(new URL(`../jet-bocil/img/units/${name}.webp`, import.meta.url));
+      assert.equal(file.toString('latin1', 8, 12), 'WEBP', name);
+      assert.ok(file.length < 150_000, `${name} terlalu besar`);
+      assert.ok(drawn[name], `${name} tanpa gambar cadangan`);
+    }
   }
 });
