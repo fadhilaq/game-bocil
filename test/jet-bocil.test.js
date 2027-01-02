@@ -10,7 +10,7 @@ import { pack as packPupfight, unpack as unpackPupfight } from '../pupfight/js/b
 import { JETS, PAINTS, WEAPONS } from '../jet-bocil/js/jets.js';
 import { hasSprite, itemPicture, svg } from '../jet-bocil/js/sprites.js';
 import { MACHINES } from '../jet-bocil/js/machines.js';
-import { SKIES } from '../jet-bocil/js/terrain.js';
+import { PHOTOS, SKIES } from '../jet-bocil/js/terrain.js';
 import { TEXT } from '../jet-bocil/js/text.js';
 import { WORDS } from '../jet-bocil/js/words.js';
 import { POWERS, giveStars, collect, newWorld, revive, step, steer, usePower } from '../shared/js/flight/world.js';
@@ -93,6 +93,13 @@ test('each boss fights in its own way, and the one on the ground cannot be bumpe
   for (const world of [0, 1, 2, 3]) assert.equal(fight(world).enemies.filter(e => e.kind === 'boss').length, 1);
   const touch = world => { const w = quiet(world * 5 + 4); w.player.safe = 0; w.fireIn = w.missileIn = 1e9; w.enemies.push({ kind: 'boss', hp: 99, max: 99, r: 84, x: w.player.x, y: w.player.y, vx: 0, vy: 0, hit: 0, age: 0, shootIn: 1e9, turn: 0 }); return step(w, 1 / 60).some(e => e.type === 'bump'); };
   assert.deepEqual([0, 1, 2, 3].map(touch), [true, false, false, true]);
+});
+
+test('every painted ground belongs to a place and is small enough for a phone', () => {
+  for (const place of Object.keys(PHOTOS)) {
+    assert.ok(SKIES[place], place);
+    assert.ok(readFileSync(new URL(`../jet-bocil/img/${place}.webp`, import.meta.url)).length < 300000, place);
+  }
 });
 
 test('someone who finished the first five levels goes on to the second world', () => {

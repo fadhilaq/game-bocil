@@ -37,6 +37,42 @@ export const SKIES = {
   stars: { empty: true }, moon: {}, belt: { empty: true }, mars: { cloud: '196, 120, 84' }, station: { empty: true },
 };
 
+// Medan dari gambar jadi di img/: persegi, dan tepi atas dan bawahnya bersambung. Nilainya = seberapa gelap dibuat, supaya jet dan peluru tetap jelas.
+// Tempat yang belum punya gambar digambar oleh DETAILS di bawah.
+export const PHOTOS = { desert: 0.24 };
+const photos = {};
+// Gambar dimuat saat tempatnya pertama kali dibuka; done dipanggil setelah siap. Sebelum itu, atau kalau gagal, dipakai medan gambaran.
+export function loadPhoto(place, done) {
+  if (!(place in PHOTOS) || photos[place]) return;
+  const img = photos[place] = new Image();
+  img.src = new URL(`../img/${place}.webp`, import.meta.url).href;
+  img.decode().then(() => { img.ready = true; done(); }, () => {});
+}
+function photoTile(ctx, img, w, dark) {
+  const k = img.width / Math.max(LOOP, w); // piksel gambar untuk setiap satuan dunia
+  const tall = LOOP / Math.max(LOOP, w) * img.height;
+  if (w > LOOP * 0.8) ctx.drawImage(img, (img.width - w * k) / 2, 0, w * k, tall, 0, 0, w, LOOP);
+  else {
+    // Layar sempit: sisi kiri dan kanan gambar didekatkan dan disambung lembut di tengah, jadi batu dan pohon di tepi tetap terlihat.
+    const soft = 130;
+    const half = w / 2 + soft / 2;
+    ctx.drawImage(img, 0, 0, half * k, img.height, 0, 0, half, LOOP);
+    const right = document.createElement('canvas');
+    right.width = Math.ceil(half * k);
+    right.height = img.height;
+    const r = right.getContext('2d');
+    r.drawImage(img, right.width - img.width, 0);
+    const fade = r.createLinearGradient(0, 0, soft * k, 0);
+    fade.addColorStop(0, '#0000'); fade.addColorStop(1, '#000');
+    r.globalCompositeOperation = 'destination-in';
+    r.fillStyle = fade;
+    r.fillRect(0, 0, right.width, right.height);
+    ctx.drawImage(right, w - half, 0, half, LOOP);
+  }
+  ctx.fillStyle = `rgba(16, 18, 30, ${dark})`;
+  ctx.fillRect(0, 0, w, LOOP);
+}
+
 export function makeTerrain(place, w, scale) {
   const tile = document.createElement('canvas');
   tile.width = Math.ceil(w * scale);
@@ -45,6 +81,7 @@ export function makeTerrain(place, w, scale) {
   const rng = dice(place.length * 7919 + place.charCodeAt(0));
   const { base, spots } = GROUNDS[place];
   ctx.scale(tile.width / w, tile.height / LOOP);
+  if (photos[place]?.ready) { photoTile(ctx, photos[place], w, PHOTOS[place]); return tile; }
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, w, LOOP);
   // Digambar tiga kali supaya tepi atas dan bawahnya bersambung.

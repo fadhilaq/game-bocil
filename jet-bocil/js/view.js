@@ -4,7 +4,7 @@ import { alarm, beams, friend, glow, letter, makeStage, meter, rain } from '../.
 import { CHAIN, makeBlasts } from './blast.js';
 import { JETS } from './jets.js';
 import { dress, draw, sizeSprites } from './sprites.js';
-import { LOOP, SKIES, makeTerrain } from './terrain.js';
+import { LOOP, SKIES, loadPhoto, makeTerrain } from './terrain.js';
 import { ENEMIES } from './world.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -63,6 +63,7 @@ export function makeView(canvas) {
       sky = SKIES[place] || SKIES.hills;
       blasts.step(dt);
       const [sx, sy] = blasts.offset();
+      if (ground.place !== place) loadPhoto(place, () => { ground = {}; });
       if (ground.place !== place) ground = { place, tile: makeTerrain(place, w, scale) };
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       // Medannya sedikit lebih lebar daripada layar, jadi guncangan tidak memperlihatkan tepinya.
