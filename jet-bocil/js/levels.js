@@ -23,10 +23,10 @@ export const WORLDS = [
     id: 'ground', icon: 'tank', boss: 'colossus', mission: 'rescue', hazards: ['zeppelin', 'mine'], friends: ['capsule'],
     stages: {
       1: { place: 'desert', lane: photo(205, 150), enemies: ['tank', 'fighter', 'heli'], minis: ['megatank'] },
-      2: { place: 'snow', enemies: ['launcher', 'tank', 'heli'], minis: ['howitzer'] },
+      2: { place: 'snow', lane: photo(124, 158), enemies: ['launcher', 'tank', 'heli'], minis: ['howitzer'] },
       3: { place: 'volcano', enemies: ['drone', 'drone', 'heli'], minis: [] },
-      4: { place: 'forest', enemies: ['cannon', 'launcher', 'heli'], minis: ['megatank', 'howitzer'] },
-      5: { place: 'base', enemies: ['tank', 'launcher', 'fighter'], minis: ['megatank'] },
+      4: { place: 'forest', lane: photo(118, 98), enemies: ['cannon', 'launcher', 'heli'], minis: ['megatank', 'howitzer'] },
+      5: { place: 'base', lane: photo(300, 255), enemies: ['tank', 'launcher', 'fighter'], minis: ['megatank'] },
     },
   },
   {

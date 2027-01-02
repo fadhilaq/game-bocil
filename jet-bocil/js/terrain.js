@@ -41,12 +41,13 @@ export const SKIES = {
 
 // Medan dari gambar jadi di img/: persegi, dan tepi atas dan bawahnya bersambung. dark = seberapa gelap dibuat, supaya jet dan peluru tetap jelas.
 // Layar sempit hanya memperlihatkan bagian tengahnya; batu di tepinya dihindari kapal dan tank lewat `lane` di levels.js.
-// sides = di layar sempit kedua sisi gambar didekatkan, supaya isi tepinya tetap terlihat.
+// sides = di layar sempit kedua sisi gambar didekatkan, supaya isi tepinya tetap terlihat: inset = piksel tepi yang dibuang, soft = lebar sambungannya.
 // files = nama gambarnya kalau bukan nama tempatnya; kalau lebih dari satu, dipakai bergantian (gambar pertama ada di atas gambar kedua).
 // Tempat yang belum punya gambar digambar oleh DETAILS di bawah.
 export const PHOTOS = {
-  hills: { dark: 0.06 }, clouds: { dark: 0.5, files: ['clouds', 'clouds-2'] }, storm: { dark: 0 }, canyon: { dark: 0.24 }, sunset: { dark: 0.16 },
-  desert: { dark: 0.2 }, sea: { dark: 0 }, squall: { dark: 0.34, files: ['deep'] }, deep: { dark: 0.08 }, stars: { dark: 0, sides: true },
+  hills: { dark: 0.06 }, clouds: { dark: 0, files: ['clouds', 'clouds-2'] }, storm: { dark: 0 }, canyon: { dark: 0.24 }, sunset: { dark: 0.16 },
+  desert: { dark: 0.2 }, snow: { dark: 0.3 }, volcano: { dark: 0, sides: { inset: 130, soft: 70 } }, forest: { dark: 0 }, base: { dark: 0.1 },
+  sea: { dark: 0 }, squall: { dark: 0.34, files: ['deep'] }, deep: { dark: 0.08 }, stars: { dark: 0, sides: { inset: 0, soft: 130 } },
 };
 export const filesOf = place => PHOTOS[place]?.files || [place];
 const photos = {};
@@ -65,14 +66,14 @@ function photoTile(ctx, img, w, { dark, sides }) {
   if (!sides || w > LOOP * 0.8) ctx.drawImage(img, (img.width - w * k) / 2, 0, w * k, tall, 0, 0, w, LOOP);
   else {
     // Layar sempit: sisi kiri dan kanan gambar didekatkan dan disambung lembut di tengah, jadi planet di tepi tetap terlihat.
-    const soft = 130;
+    const { inset, soft } = sides;
     const half = w / 2 + soft / 2;
-    ctx.drawImage(img, 0, 0, half * k, img.height, 0, 0, half, LOOP);
+    ctx.drawImage(img, inset, 0, half * k, img.height, 0, 0, half, LOOP);
     const right = document.createElement('canvas');
     right.width = Math.ceil(half * k);
     right.height = img.height;
     const r = right.getContext('2d');
-    r.drawImage(img, right.width - img.width, 0);
+    r.drawImage(img, right.width - img.width + inset, 0);
     const fade = r.createLinearGradient(0, 0, soft * k, 0);
     fade.addColorStop(0, '#0000'); fade.addColorStop(1, '#000');
     r.globalCompositeOperation = 'destination-in';
