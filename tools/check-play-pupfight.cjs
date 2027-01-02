@@ -1,4 +1,4 @@
-// Memainkan semua 20 level Pupfight di browser, empat dunia bersamaan dengan ukuran layar dan bahasa berbeda, sekitar satu menit.
+// Memainkan semua 20 level Pupfight di browser, empat dunia bersamaan dengan ukuran layar dan bahasa berbeda. Setiap dunia dibagi dua: level 1 sampai 3, lalu 4 dan 5 beserta menu, bengkel dan berkas; sekitar satu menit.
 // Jalankan: node tools/check-play-pupfight.cjs [FOLDER_GAMBAR]. Perlu Playwright. Baris ERR, EXTERNAL, 4xx, UNRECORDED, atau "false" berarti ada masalah.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -31,10 +31,10 @@ const init = ([settings, done, fast]) => {
   }
 };
 
-const look = () => ({ quiz: document.querySelector('#challenge').open, won: Boolean(document.querySelector('.spelled')), said: document.querySelector('#status').textContent, got: parseInt(document.querySelector('#count').textContent, 10) });
+const look = () => ({ quiz: document.querySelector('#challenge').open, won: Boolean(document.querySelector('.spelled')), said: document.querySelector('#status').textContent, got: parseInt(document.querySelector('#count').textContent, 10), ready: document.querySelectorAll('#powers .ready').length });
 const answer = () => { const o = [...document.querySelectorAll('.opt:not(:disabled)')]; o[Math.floor(Math.random() * o.length)]?.click(); };
 
-async function play(browser, srv, { place, lang, w, h, speed }) {
+async function play(browser, srv, { place, lang, w, h, speed, first, last: until }) {
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 2 : 1 });
   const p = await context.newPage();
   const say = (...x) => console.log(`dunia ${place}`, lang, ...x);
@@ -42,23 +42,25 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
   p.on('response', r => r.status() >= 400 && say(r.status(), r.url()));
   p.on('request', r => !/^(http:\/\/localhost|data:)/.test(r.url()) && say('EXTERNAL', r.url()));
   const done = {};
+  for (let n = 1; n < first; n++) done[`${place}-${n}`] = 1;
   for (let d = 1; d < place; d++) for (let n = 1; n <= 5; n++) done[`${d}-${n}`] = 1;
-  await p.addInitScript(init, [{ lang, speed, level: speed }, done, 12]);
+  await p.addInitScript(init, [{ lang, speed, level: speed }, done, 20]);
   await p.goto(`${srv.url}pupfight/`);
   await p.waitForSelector('#brief');
   await p.waitForTimeout(500);
-  say('next level open, later ones closed', await p.$$eval('.levels .closed', x => x.length) === 4);
+  say('next level open, later ones closed', await p.$$eval('.levels .closed', x => x.length) === (first === 1 ? 4 : 1));
   await p.click('.levels button:last-child');
   say('closed level stays closed', /terkunci|locked/.test(await p.innerText('#status')) && await p.isVisible('#brief'));
   await p.click('#brief');
 
   let questions = 0;
-  for (let n = 1; n <= 5; n++) {
+  let used = 0;
+  for (let n = first; n <= until; n++) {
     await p.waitForSelector('#start');
     if (n === 3) await p.screenshot({ path: `${S}${place}-brief.png` });
     await p.click('#start');
     const box = await p.locator('#sky').boundingBox();
-    const end = Date.now() + 40000;
+    const end = Date.now() + 60000;
     let won = false;
     let shot = false;
     let open = false;
@@ -73,21 +75,24 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
         await p.waitForTimeout(40);
       } else if (!won) {
         await p.mouse.move(box.x + box.width * (0.5 + 0.42 * Math.sin(i / 8)), box.y + box.height * (0.72 + 0.1 * Math.sin(i / 11)));
+        // Hadiah disimpan untuk dipakai lewat tombolnya.
+        if (at.ready && i % 9 === 0) used += await p.evaluate(() => { const b = document.querySelector('#powers .ready'); b?.click(); return b ? 1 : 0; });
         await p.waitForTimeout(12);
       }
       open = at.quiz;
     }
     say(`${place}-${n}`, won);
     if (!won) return;
-    if (await p.$$eval('#word .got', x => x.length) !== 5) say('word not finished false');
+    if (await p.$$eval('#word i', x => !x.length || x.some(i => !i.className))) say('word not finished false');
     if (n === 1) { await p.waitForTimeout(1500); await p.screenshot({ path: `${S}${place}-won.png` }); }
-    if (n < 5) await p.click('#next');
+    if (n < until) await p.click('#next');
   }
+  if (until < 5) return context.close();
   const last = place === 4;
   say('next world offered', Boolean(await p.$('#next')) !== last);
   await p.click('#map');
   const saved = await p.evaluate(() => JSON.parse(localStorage['pupfight:progress']));
-  say('saved', Object.keys(saved.done).length === place * 5 && saved.flights === 5 && saved.stars > 50, `${saved.stars} bintang, ${questions} soal`);
+  say('saved', Object.keys(saved.done).length === place * 5 && saved.flights === until - first + 1 && saved.stars > 50, `${saved.stars} bintang, ${questions} soal, ${used} hadiah dipakai`);
   await p.screenshot({ path: `${S}${place}-map.png` });
   await p.reload();
   await p.waitForSelector('.total');
@@ -95,7 +100,7 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
 
   // Bengkel: barang mahal hanya bisa dicoba; barang yang dibeli tetap ada setelah dibuka lagi.
   const store = () => p.evaluate(() => JSON.parse(localStorage['pupfight:progress']));
-  await p.evaluate(() => { const o = JSON.parse(localStorage['pupfight:progress']); o.stars = 65; localStorage['pupfight:progress'] = JSON.stringify(o); });
+  await p.evaluate(() => { const o = JSON.parse(localStorage['pupfight:progress']); o.stars = 65; o.bag = { shield: 1 }; localStorage['pupfight:progress'] = JSON.stringify(o); });
   await p.reload();
   await p.click('#shop');
   await p.click('[data-shelf="engine"]');
@@ -142,6 +147,10 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
   // Jeda: bisa dilanjutkan atau diakhiri.
   await p.click('#brief');
   await p.click('#start');
+  const shield = await p.locator('[data-power="shield"]').boundingBox();
+  await p.mouse.click(shield.x + shield.width / 2, shield.y + shield.height / 2);
+  await p.waitForTimeout(100);
+  say('power-up used by pressing its button', /active/.test(await p.getAttribute('[data-power="shield"]', 'class')) && (await store()).bag.shield === 0);
   await p.click('#pause');
   await p.click('#resume');
   say('resumed', await p.isVisible('#pause') && !(await p.isVisible('#resume')));
@@ -174,7 +183,7 @@ async function play(browser, srv, { place, lang, w, h, speed }) {
   await Promise.all([
     { place: 1, lang: 'id', w: 390, h: 844, speed: 0 }, { place: 2, lang: 'en', w: 320, h: 568, speed: 0 },
     { place: 3, lang: 'id', w: 820, h: 1180, speed: 1 }, { place: 4, lang: 'en', w: 1280, h: 800, speed: 1 },
-  ].map(o => play(browser, srv, o)));
+  ].flatMap(o => [{ ...o, first: 1, last: 3 }, { ...o, first: 4, last: 5 }]).map(o => play(browser, srv, o)));
   await browser.close();
   srv.close();
   console.log('gambar di', S);

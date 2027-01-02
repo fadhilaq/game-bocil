@@ -1,5 +1,6 @@
 // Menyimpan kemajuan ke berkas dan membacanya lagi. Semua terjadi di perangkat ini; tidak ada yang dikirim ke internet.
 import { COUNT, labelOf } from './levels.js';
+import { BAG, POWERS } from './world.js';
 import { readShop } from './shop.js';
 
 const GAME = 'pupfight';
@@ -12,7 +13,7 @@ export function readProgress(raw) {
   const shop = readShop(from);
   const done = {};
   for (let i = 0; i < COUNT; i++) { const n = count(from.done?.[labelOf(i)]); if (n) done[labelOf(i)] = n; }
-  return { ...shop, stars: count(shop.stars), spent: count(shop.spent), flights: count(from.flights), done };
+  return { ...shop, stars: count(shop.stars), spent: count(shop.spent), flights: count(from.flights), done, bag: Object.fromEntries(POWERS.map(p => [p, Math.min(BAG, count(from.bag?.[p]))])) };
 }
 
 const through = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer();

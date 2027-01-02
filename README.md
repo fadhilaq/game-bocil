@@ -48,7 +48,7 @@ On `localhost` the offline copy is switched off. Add `?sw` to the address to tes
 
 ## Pupfight levels
 
-`pupfight/js/levels.js` lists the worlds, which characters and obstacles each one has, and how much to collect per level. `words.js` has the five-letter words, one per level, whose letters are collected along the way (each needs a picture and recordings). `world.js` has the rules, `sprites.js` the pictures and `view.js` the landscapes.
+`pupfight/js/levels.js` lists the worlds, which characters and obstacles each one has, and how much to collect per level. `words.js` has the five-letter words, one per level, whose letters are collected along the way (each needs a picture and recordings). Rescue missions use a run of numbers instead of a word. `world.js` has the rules (enemy shots and beams, bubbles, little bosses, the power-ups kept in the bag), `sprites.js` the pictures and `view.js` the landscapes.
 
 `shop.js` lists the goggles, paint, wings and engines that stars can buy, with their prices. They only change how the plane looks. To add one, give it a drawing in `sprites.js`, a name under `sayItem` in both languages in `text.js`, and a recording. `pupfight:progress` keeps all stars ever earned in `stars` and the used ones in `spent`.
 

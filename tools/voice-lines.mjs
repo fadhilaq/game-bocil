@@ -33,6 +33,9 @@ export function pupfightLines(lang) {
   const tx = PUPFIGHT[lang];
   const spoken = Object.keys(tx).filter(k => /^say/.test(k)).flatMap(k => (typeof tx[k] === 'string' ? tx[k] : Object.values(tx[k])));
   const lines = new Set([tx.tryAgain, ...spoken]);
+  const words = NUMBER_WORDS[lang];
+  for (let n = 1; n <= 12; n++) lines.add(tx.sayFind(words[n]));
+  for (let n = 1; n <= 7; n++) lines.add(tx.sayCount(words[n], words[n + 5]));
   for (const [word] of WORDS[lang]) { lines.add(tx.sayWord(word)); for (const a of word) lines.add(tx.sayLetter(a)); }
   for (const { id } of TOPICS) for (const level of [0, 1]) for (let i = 0; i < 3000; i++) lines.add(makeQuestion({ on: { [id]: true }, level, lang }).prompt);
   const shared = new Set(voiceLines(lang));

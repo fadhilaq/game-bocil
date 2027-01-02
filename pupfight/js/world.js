@@ -1,34 +1,38 @@
 // Aturan permainan, tanpa DOM supaya mudah diuji. Satuan: piksel dunia dan detik.
-// Tinggi dunia selalu 640; lebarnya mengikuti bentuk layar.
+// Tinggi dunia selalu 840 (makin besar, makin kecil semua gambarnya di layar); lebarnya mengikuti bentuk layar.
 import { levelAt } from './levels.js';
 
-export const H = 640;
+export const H = 840;
 export const HEARTS = 3;
 export const POWER_TIME = 12;
 export const POWERS = ['triple', 'shield', 'magnet', 'heart'];
-export const GROUND = 38; // kecepatan tanah dan laut bergeser; yang diam di tanah ikut kecepatan ini
-export const BOLT = 190; // panjang kilat di bawah awan badai
+export const BAG = 3; // simpanan paling banyak untuk setiap hadiah
+export const GROUND = 46; // kecepatan tanah dan laut bergeser; yang diam di tanah ikut kecepatan ini
+export const BOLT = 240; // panjang kilat di bawah awan badai
+export const BEAM = 320; // panjang sinar musuh
+const BEAM_TIME = 1.6; // 1,1 detik peringatan, lalu setengah detik menyala
 const GIFT_EVERY = 13;
 
 // Dari setelan kecepatan: 0 = santai, 1 = biasa.
-const PACE = [{ speed: 54, every: 1.6, hazard: 3.3 }, { speed: 74, every: 1.2, hazard: 2.4 }];
+const PACE = [{ speed: 64, every: 1.15, hazard: 2.7, shoot: 5.4, shot: 125, most: 2 }, { speed: 88, every: 0.85, hazard: 2, shoot: 3.4, shot: 170, most: 4 }];
 
 // move: drift = turun sambil bergoyang, cross = masuk dari samping, ground = diam di tanah.
+// shoot: aim = melempar ke arah pesawat, beam = sinar lurus ke bawah yang didahului peringatan.
 export const ENEMIES = {
   cat: { hp: 1, r: 27, speed: 1.15, sway: 14, move: 'drift' },
-  monkey: { hp: 2, r: 32, speed: 0.75, sway: 38, move: 'drift' },
-  frog: { hp: 2, r: 30, speed: 0.9, sway: 0, move: 'cross' },
+  monkey: { hp: 2, r: 32, speed: 0.75, sway: 38, move: 'drift', shoot: 'aim' },
+  frog: { hp: 2, r: 30, speed: 0.9, sway: 0, move: 'cross', shoot: 'beam' },
   penguin: { hp: 1, r: 30, speed: 1, sway: 20, move: 'drift' },
-  seal: { hp: 2, r: 30, speed: 0.9, sway: 36, move: 'drift' },
-  crab: { hp: 1, r: 30, speed: 1.1, sway: 0, move: 'cross' },
-  tank: { hp: 2, r: 32, speed: 1, sway: 10, move: 'drift' },
-  bunker: { hp: 2, r: 32, speed: 1, sway: 0, move: 'ground' },
+  seal: { hp: 2, r: 30, speed: 0.9, sway: 36, move: 'drift', shoot: 'aim' },
+  crab: { hp: 1, r: 30, speed: 1.1, sway: 0, move: 'cross', shoot: 'beam' },
+  tank: { hp: 2, r: 32, speed: 1, sway: 10, move: 'drift', shoot: 'aim' },
+  bunker: { hp: 2, r: 32, speed: 1, sway: 0, move: 'ground', shoot: 'beam' },
   truck: { hp: 1, r: 32, speed: 1.1, sway: 0, move: 'cross' },
-  rocket: { hp: 1, r: 28, speed: 1.3, sway: 8, move: 'drift' },
+  rocket: { hp: 1, r: 28, speed: 1.3, sway: 8, move: 'drift', shoot: 'aim' },
   asteroid: { hp: 1, r: 29, speed: 0.9, sway: 24, move: 'drift' },
-  ufo: { hp: 2, r: 30, speed: 1, sway: 0, move: 'cross' },
+  ufo: { hp: 2, r: 30, speed: 1, sway: 0, move: 'cross', shoot: 'beam' },
   fire: { hp: 2, r: 34, speed: 1, sway: 0, move: 'ground' },
-  boss: { hp: 20, r: 62, speed: 1, sway: 0, move: 'boss' },
+  boss: { hp: 60, r: 80, speed: 1, sway: 0, move: 'boss' },
 };
 
 // Rintangan tidak bisa dipukul, hanya dihindari.
@@ -44,17 +48,18 @@ const HAZARDS = {
 
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
-const LISTS = ['bones', 'enemies', 'hazards', 'friends', 'trees', 'stars', 'gifts', 'letters'];
+const LISTS = ['bones', 'enemies', 'hazards', 'friends', 'trees', 'stars', 'gifts', 'letters', 'shots'];
 const dodging = world => ['rescue', 'show'].includes(world.level.type);
 
 // got = kemajuan menuju goal; coins = semua bintang yang didapat di level ini.
+// from = angka pertama di misi penyelamatan; bag = simpanan hadiah yang dibawa dari level sebelumnya.
 // word = kata yang hurufnya dikumpulkan di level ini; spelled = berapa huruf yang sudah didapat.
-export function newWorld({ w = 400, pace = 0, level = 0, word = '' } = {}) {
+export function newWorld({ w = 400, pace = 0, level = 0, word = '', from = 1, bag = {} } = {}) {
   const info = levelAt(level);
   return {
-    w, pace, level: info, t: 0, got: 0, coins: 0, goal: info.goal, word, spelled: 0,
-    player: { x: w / 2, y: H - 120, toX: w / 2, toY: H - 120, tilt: 0, hearts: HEARTS, safe: 2 },
-    powers: { triple: 0, shield: 0, magnet: 0 }, lastPower: '',
+    w, pace, level: info, t: 0, got: 0, coins: 0, goal: info.goal, word, spelled: 0, from, missed: 0, wrongIn: 0, minis: [...info.minis], alarm: 0,
+    player: { x: w / 2, y: H - 150, toX: w / 2, toY: H - 150, tilt: 0, hearts: HEARTS, safe: 2 },
+    powers: { triple: 0, shield: 0, magnet: 0 }, lastPower: '', bag: Object.fromEntries(POWERS.map(k => [k, bag[k] || 0])),
     ...Object.fromEntries(LISTS.map(k => [k, []])),
     fireIn: 0.4, enemyIn: 0.5, hazardIn: 1.5, friendIn: 2, giftIn: 8, letterIn: 3, phase: 'fly', endIn: 0, // phase: fly, boss, party, won
   };
@@ -69,7 +74,7 @@ export function resize(world, w) {
 
 export function steer(world, x, y) {
   world.player.toX = clamp(x, 34, world.w - 34);
-  world.player.toY = clamp(y, 90, H - 52);
+  world.player.toY = clamp(y, 110, H - 52);
 }
 
 // Makin jauh levelnya, makin cepat sedikit: paling banyak sekitar 30 persen di level terakhir.
@@ -88,10 +93,13 @@ function addEnemy(world, rng) {
   const kind = fire ? 'fire' : enemyKind(world, rng);
   const { hp, r, speed, sway, move } = ENEMIES[kind];
   const v = speedOf(world) * speed * (0.85 + rng() * 0.3);
-  const e = { kind, hp, max: hp, r, vy: v, vx: 0, phase: rng() * 6, hit: 0, age: 0 };
+  const e = { kind, hp, max: hp, r, vy: v, vx: 0, phase: rng() * 6, hit: 0, age: 0, armor: 0, shootIn: 0.9 + rng() * 1.6 };
+  // Musuh yang lebih kuat terbungkus gelembung, yang harus pecah dulu.
+  const { i } = world.level;
+  if (!fire && i > 1 && rng() < Math.min(0.35, 0.12 + i * 0.012)) e.armor = i < 10 ? 2 : 3;
   if (move === 'cross') {
     const left = rng() < 0.5;
-    Object.assign(e, { x: left ? -40 : w + 40, y: 70 + rng() * 140, vx: (left ? 1 : -1) * v, vy: v * 0.55 });
+    Object.assign(e, { x: left ? -40 : w + 40, y: 80 + rng() * 220, vx: (left ? 1 : -1) * v, vy: v * 0.55 });
   } else {
     const margin = r + sway + 6;
     e.baseX = margin + rng() * (w - margin * 2);
@@ -124,7 +132,7 @@ function addHazard(world, rng) {
     const left = rng() < 0.5;
     vx = (left ? 1 : -1) * speedOf(world) * cross;
     baseX = left ? -60 - long : world.w + 60 + long;
-    y = 30 + rng() * 170;
+    y = 30 + rng() * 240;
   }
   world.hazards.push({ kind, r: r * size, size, sway, long, x: baseX, baseX, y, vx, vy: speedOf(world) * speed, phase: rng() * 6, age: 0, zapped: false });
 }
@@ -137,13 +145,23 @@ export function boltOf(h) {
 }
 
 // Spanduk itu panjang, jadi yang dihitung adalah jarak ke garis tengahnya.
-const touches = (h, p) => near({ x: clamp(p.x, h.x - h.long, h.x + h.long), y: h.y }, p, h.r + 17) || (boltOf(h) === 'strike' && Math.abs(h.x - p.x) < 24 && p.y > h.y && p.y < h.y + BOLT + 20);
+const touches = (h, p) => near({ x: clamp(p.x, h.x - h.long, h.x + h.long), y: h.y }, p, h.r + 13) || (boltOf(h) === 'strike' && Math.abs(h.x - p.x) < 24 && p.y > h.y && p.y < h.y + BOLT + 20);
 
 function addFriend(world, rng) {
   const kinds = world.level.world.friends;
-  const baseX = freeX(world, rng, 60, world.hazards);
-  world.friends.push({ kind: kinds[Math.floor(rng() * kinds.length)], baseX, x: baseX, y: -50, age: 0 });
+  const friend = { kind: kinds[Math.floor(rng() * kinds.length)], y: -50, age: 0 };
+  if (world.level.type === 'rescue') {
+    // Angka yang dicari dan angka sesudahnya bisa terlihat bersamaan. Yang terlewat datang lagi.
+    const need = needed(world);
+    friend.n = [need, need + 1].find(n => n < world.from + world.goal && !world.friends.some(f => f.n === n));
+    if (friend.n == null) return;
+  }
+  friend.x = friend.baseX = freeX(world, rng, 60, [...world.hazards, ...world.friends]);
+  world.friends.push(friend);
 }
+
+// Angka yang harus dijemput berikutnya.
+export const needed = world => world.from + world.got;
 
 const addStar = (world, x, y, vx = 0, vy = -60) => world.stars.push({ x: clamp(x, 20, world.w - 20), y, vx, vy });
 const throws = world => !dodging(world);
@@ -155,17 +173,30 @@ function addLetter(world, rng) {
 }
 
 function addGift(world, rng) {
-  const choices = POWERS.filter(p => p !== world.lastPower && (p !== 'heart' || world.player.hearts < HEARTS) && (p !== 'triple' || throws(world)));
+  const room = POWERS.filter(p => world.bag[p] < BAG);
+  const fresh = room.filter(p => p !== world.lastPower);
+  const choices = fresh.length ? fresh : room;
+  if (!choices.length) return; // semua simpanan penuh
   const power = choices[Math.floor(rng() * choices.length)];
   const baseX = 60 + rng() * (world.w - 120);
   world.gifts.push({ power, baseX, x: baseX, y: -50, age: 0 });
 }
 
-// Kado terbuka setelah soalnya dijawab benar.
-export function givePower(world, power) {
+// Kado terbuka setelah soalnya dijawab benar. Isinya disimpan dulu dan dipakai kapan saja lewat tombolnya.
+export function collect(world, power) {
+  world.bag[power] = Math.min(BAG, world.bag[power] + 1);
+  world.lastPower = power;
+}
+
+export const canUse = (world, power) => world.bag[power] > 0 && ['fly', 'boss'].includes(world.phase) && world.player.hearts > 0
+  && (power === 'heart' ? world.player.hearts < HEARTS : !world.powers[power] && (power !== 'triple' || throws(world)));
+
+export function usePower(world, power) {
+  if (!power || !canUse(world, power)) return false;
+  world.bag[power] -= 1;
   if (power === 'heart') world.player.hearts = HEARTS;
   else world.powers[power] = POWER_TIME;
-  world.lastPower = power;
+  return true;
 }
 
 // Belum tepat: tetap mendapat beberapa bintang.
@@ -174,6 +205,7 @@ export const giveStars = (world, n) => { for (let i = 0; i < n; i++) addStar(wor
 // Terbang lagi selalu boleh; jawaban benar memberi hati penuh.
 export function revive(world, right) {
   world.player.hearts = right ? HEARTS : HEARTS - 1;
+  world.shots = [];
   rest(world, 3);
 }
 
@@ -182,9 +214,65 @@ export function rest(world, seconds = 2) { world.player.safe = Math.max(world.pl
 
 function addBoss(world) {
   const { r } = ENEMIES.boss;
-  const hp = ENEMIES.boss.hp + 3 * Math.floor(world.level.i / 5);
+  const hp = ENEMIES.boss.hp + 8 * Math.floor(world.level.i / 5) + world.pace * 8;
   world.phase = 'boss';
-  world.enemies.push({ kind: 'boss', hp, max: hp, r, x: world.w / 2, y: -90, vx: 34 + world.pace * 22, vy: 0, phase: 0, hit: 0, age: 0 });
+  world.alarm = 3;
+  world.enemies.push({ kind: 'boss', hp, max: hp, r, x: world.w / 2, y: -130, vx: 44 + world.pace * 24, vy: 0, phase: 0, hit: 0, age: 0, shootIn: 4, turn: 0 });
+}
+
+// Bos kecil: musuh biasa yang jauh lebih besar dan kuat, dan tidak pergi sebelum dikalahkan.
+function addMini(world) {
+  const { minis } = world.level.world;
+  const kind = minis[(world.level.stage + world.minis.length) % minis.length];
+  const hp = 9 + 2 * Math.floor(world.level.i / 5);
+  world.enemies.push({ kind, mini: true, hp, max: hp, r: ENEMIES[kind].r * 1.5, x: world.w / 2, y: -80, vx: 50 + world.pace * 22, vy: 0, phase: 0, hit: 0, age: 0, shootIn: 2.5 });
+}
+
+// ---------- Serangan musuh ----------
+// Sinar: menyala samar dulu, baru menyambar. beam.at = jarak sinar dari tengah musuh.
+export const beamOf = e => (!e.beam ? '' : e.beam.t < 1.1 ? 'warn' : 'strike');
+const beamHits = (e, p) => beamOf(e) === 'strike' && e.beam.at.some(at => Math.abs(e.x + at - p.x) < 24) && p.y > e.y && p.y < e.y + e.r + BEAM;
+
+function throwAt(world, e, angles) {
+  const { shot } = PACE[world.pace];
+  const p = world.player;
+  const y = e.y + e.r * 0.6;
+  const aim = Math.atan2(Math.max(60, p.y - y), p.x - e.x);
+  for (const a of angles) world.shots.push({ x: e.x, y, vx: Math.cos(aim + a) * shot, vy: Math.sin(aim + a) * shot, age: 0 });
+}
+
+function attack(world, e, dt, events) {
+  if (e.beam) {
+    const before = beamOf(e);
+    e.beam.t += dt;
+    if (before === 'warn' && beamOf(e) === 'strike') events.push({ type: 'zap', x: e.x, y: e.y });
+    if (e.beam.t >= BEAM_TIME) e.beam = null;
+    return;
+  }
+  e.shootIn -= dt;
+  if (e.shootIn > 0 || world.level.i === 0 || world.phase === 'party' || world.player.hearts <= 0) return;
+  const { shoot, most } = PACE[world.pace];
+  const wait = (e.kind === 'boss' || e.mini ? Math.min(4.2, shoot) : shoot) * Math.max(0.65, 1 - world.level.i * 0.018);
+  if (e.kind === 'boss') {
+    // Tiga serangan bergantian; setelah marah (sisa setengah), lebih cepat dan lebih banyak.
+    const angry = e.hp <= e.max / 2;
+    e.shootIn = wait * (angry ? 0.6 : 0.85);
+    const kind = e.turn++ % 3;
+    if (kind === 0) throwAt(world, e, angry ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.3, 0, 0.3]);
+    if (kind === 1) e.beam = { t: 0, at: angry ? [-85, 0, 85] : [-70, 70] };
+    if (kind === 2) for (const at of angry ? [-150, -75, 75, 150] : [-90, 90]) world.shots.push({ x: clamp(e.x + at, 20, world.w - 20), y: e.y + 30, vx: 0, vy: PACE[world.pace].shot * 1.1, age: 0 });
+    events.push({ type: 'shoot', x: e.x, y: e.y });
+    return;
+  }
+  const how = e.mini ? 'aim' : ENEMIES[e.kind].shoot;
+  if (!how || e.y < 20 || e.y > world.player.y - 190) return;
+  e.shootIn = wait * (e.mini ? 0.75 : 1);
+  if (how === 'beam') {
+    if (!world.enemies.some(o => o.beam)) { e.beam = { t: 0, at: [0] }; e.shootIn += 2; }
+  } else if (e.mini || world.shots.length < most) {
+    throwAt(world, e, e.mini ? [-0.28, 0, 0.28] : [0]);
+    events.push({ type: 'shoot', x: e.x, y: e.y });
+  }
 }
 
 // Tujuan tercapai: semua rintangan menjadi awan dan bintang, lalu level selesai.
@@ -194,6 +282,7 @@ function party(world, events, rng, seconds) {
   for (const e of world.enemies) if (!e.gone) pop(world, e, events, rng);
   for (const h of world.hazards) if (!h.gone) { h.gone = true; events.push({ type: 'pop', kind: h.kind, x: h.x, y: h.y }); }
   for (const g of world.gifts) g.gone = true;
+  for (const s of world.shots) if (!s.gone) { s.gone = true; addStar(world, s.x, s.y); }
   for (const f of world.friends) f.gone = true;
 }
 
@@ -205,8 +294,11 @@ function pop(world, e, events, rng, star = true) {
     if (star && world.phase !== 'party') { world.got += 1; world.coins += 1; }
     return;
   }
-  events.push({ type: 'pop', kind: e.kind, x: e.x, y: e.y });
-  if (e.kind === 'boss') {
+  events.push({ type: 'pop', kind: e.mini ? 'mini' : e.kind, x: e.x, y: e.y });
+  if (e.mini && world.phase !== 'party') {
+    for (let i = 0; i < 6; i++) addStar(world, e.x, e.y, (rng() - 0.5) * 220, -100 - rng() * 80);
+    if (!world.gifts.length) addGift(world, rng);
+  } else if (e.kind === 'boss') {
     for (let i = 0; i < 12; i++) addStar(world, e.x, e.y, (rng() - 0.5) * 260, -120 - rng() * 120);
     party(world, events, rng, 5);
   } else if (star) addStar(world, e.x, e.y);
@@ -216,7 +308,7 @@ function pop(world, e, events, rng, star = true) {
 function hurt(world, events) {
   const p = world.player;
   p.hearts -= 1;
-  p.safe = 2.5;
+  p.safe = 3;
   events.push({ type: p.hearts > 0 ? 'bump' : 'tired', x: p.x, y: p.y });
   return p.hearts <= 0;
 }
@@ -227,28 +319,36 @@ export function step(world, dt, rng = Math.random) {
   const { player: p, powers, level } = world;
   if (world.phase === 'won') return events;
   world.t += dt;
+  world.alarm = Math.max(0, world.alarm - dt);
+  world.wrongIn = Math.max(0, world.wrongIn - dt);
   p.safe = Math.max(0, p.safe - dt);
   for (const k in powers) powers[k] = Math.max(0, powers[k] - dt);
 
   const ease = 1 - Math.exp(-dt * 11);
   const dx = (p.toX - p.x) * ease;
   p.x = clamp(p.x + dx, 34, world.w - 34);
-  p.y = clamp(p.y + (p.toY - p.y) * ease, 90, H - 52);
+  p.y = clamp(p.y + (p.toY - p.y) * ease, 110, H - 52);
   p.tilt += (clamp(dx / dt / 900, -0.35, 0.35) - p.tilt) * ease;
 
   // Tulang (atau air) dilempar sendiri; anak cukup menggeser pesawatnya.
   world.fireIn -= dt;
   if (world.fireIn <= 0 && world.phase !== 'party' && throws(world)) {
-    world.fireIn = 0.3;
-    for (const vx of powers.triple ? [-110, 0, 110] : [0]) world.bones.push({ x: p.x, y: p.y - 46, vx, spin: world.t * 9 });
+    world.fireIn = 0.27;
+    for (const vx of powers.triple ? [-130, 0, 130] : [0]) world.bones.push({ x: p.x, y: p.y - 46, vx, spin: world.t * 9 });
   }
-  for (const b of world.bones) { b.x += b.vx * dt; b.y -= 420 * dt; b.spin += 9 * dt; if (b.y < -20) b.gone = true; }
+  for (const b of world.bones) { b.x += b.vx * dt; b.y -= 560 * dt; b.spin += 9 * dt; if (b.y < -20) b.gone = true; }
 
   if (world.phase === 'fly' || world.phase === 'boss') {
+    const mini = world.enemies.some(e => e.mini);
+    if (world.phase === 'fly' && !mini && world.got >= world.minis[0] * world.goal && world.got < world.goal) {
+      world.minis.shift();
+      addMini(world);
+      events.push({ type: 'mini' });
+    }
     world.enemyIn -= dt;
     if (world.enemyIn <= 0 && !dodging(world)) {
       addEnemy(world, rng);
-      world.enemyIn = PACE[world.pace].every * (0.8 + rng() * 0.5) * (world.phase === 'boss' ? 2.4 : level.type === 'fire' ? 1.3 : 1);
+      world.enemyIn = PACE[world.pace].every * (0.8 + rng() * 0.5) * (world.phase === 'boss' ? 3.4 : mini ? 2 : level.type === 'fire' ? 1.3 : 1);
     }
     world.hazardIn -= dt;
     if (world.hazardIn <= 0 && (dodging(world) || level.type === 'fire')) {
@@ -256,7 +356,7 @@ export function step(world, dt, rng = Math.random) {
       world.hazardIn = PACE[world.pace].hazard * (0.8 + rng() * 0.5) * (level.type === 'fire' ? 1.7 : 1);
     }
     world.friendIn -= dt;
-    if (world.friendIn <= 0 && dodging(world)) { addFriend(world, rng); world.friendIn = 3.6 + rng() * 1.6; }
+    if (world.friendIn <= 0 && dodging(world)) { addFriend(world, rng); world.friendIn = level.type === 'rescue' ? 1.6 + rng() : 3.4 + rng() * 1.5; }
     world.giftIn -= dt;
     if (world.giftIn <= 0 && !world.gifts.length) { addGift(world, rng); world.giftIn = GIFT_EVERY; }
     // Kalau tujuannya sudah tercapai, huruf yang tersisa datang lebih cepat.
@@ -269,29 +369,53 @@ export function step(world, dt, rng = Math.random) {
     e.age += dt;
     e.hit = Math.max(0, e.hit - dt);
     if (e.kind === 'boss') {
-      e.y = Math.min(125, e.y + 70 * dt);
+      const angry = e.hp <= e.max / 2;
+      if (angry && !e.angry) { e.angry = true; world.alarm = 1.5; events.push({ type: 'angry' }); }
+      // Sesekali boss menukik mendekat, lalu kembali naik.
+      const deep = 165 + Math.max(0, Math.sin(e.age * 0.55 - 1.2)) ** 3 * (angry ? 150 : 90);
+      e.y += clamp(deep - e.y, -90 * dt, 90 * dt);
+      e.x += e.vx * (angry ? 1.5 : 1) * (e.beam ? 0.3 : 1) * dt;
+      if ((e.x < 105 && e.vx < 0) || (e.x > world.w - 105 && e.vx > 0)) e.vx *= -1;
+    } else if (e.mini) {
+      e.y = Math.min(190, e.y + 80 * dt);
       e.x += e.vx * dt;
-      if ((e.x < 85 && e.vx < 0) || (e.x > world.w - 85 && e.vx > 0)) e.vx *= -1;
+      if ((e.x < 70 && e.vx < 0) || (e.x > world.w - 70 && e.vx > 0)) e.vx *= -1;
     } else {
-      e.y += e.vy * dt;
+      e.y += e.vy * (e.beam && e.vy > GROUND ? 0.4 : 1) * dt;
       if (e.baseX != null) e.x = e.baseX + Math.sin(e.age * 1.6 + e.phase) * ENEMIES[e.kind].sway;
-      else e.x += e.vx * dt;
+      else e.x += e.vx * (e.beam ? 0.25 : 1) * dt;
       if (e.y > H + 60 || e.x < -70 || e.x > world.w + 70) { e.gone = true; continue; }
     }
+    attack(world, e, dt, events);
+    if (world.phase !== 'party' && p.hearts > 0 && !p.safe && !powers.shield && beamHits(e, p)) hurt(world, events);
     // Sasarannya sedikit lebih besar daripada gambarnya, dan pesawatnya sedikit lebih kecil.
     for (const b of world.bones) {
       if (b.gone || e.gone || e.y < -20 || !near(b, e, e.r + 10)) continue;
       b.gone = true;
-      e.hp -= 1;
       e.hit = 0.15;
+      if (e.armor) {
+        e.armor -= 1;
+        events.push({ type: e.armor ? 'hit' : 'crack', x: e.x, y: e.y });
+        continue;
+      }
+      e.hp -= 1;
       if (e.hp <= 0) pop(world, e, events, rng);
       else events.push({ type: 'hit', x: b.x, y: b.y });
     }
-    if (e.gone || world.phase === 'party' || p.hearts <= 0 || !near(p, e, e.r + 20)) continue;
-    if (powers.shield) { if (e.kind !== 'boss') pop(world, e, events, rng); continue; }
+    if (e.gone || world.phase === 'party' || p.hearts <= 0 || !near(p, e, e.r + (world.pace ? 16 : 12))) continue;
+    if (powers.shield) { if (e.kind !== 'boss' && !e.mini) pop(world, e, events, rng); continue; }
     if (p.safe) continue;
-    if (e.kind !== 'boss' && e.kind !== 'fire') pop(world, e, events, rng, false);
+    if (e.kind !== 'boss' && !e.mini && e.kind !== 'fire') pop(world, e, events, rng, false);
     hurt(world, events);
+  }
+
+  for (const s of world.shots) {
+    s.age += dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if (s.y > H + 30 || s.x < -30 || s.x > world.w + 30) { s.gone = true; continue; }
+    if (world.phase === 'party' || p.hearts <= 0 || !near(s, p, powers.shield ? 62 : 26)) continue;
+    if (powers.shield) { s.gone = true; events.push({ type: 'block', x: s.x, y: s.y }); } else if (!p.safe) { s.gone = true; hurt(world, events); }
   }
 
   for (const h of world.hazards) {
@@ -308,16 +432,21 @@ export function step(world, dt, rng = Math.random) {
   const follow = (o, v) => { o.baseX += clamp(p.x - o.baseX, -v * dt, v * dt); };
   for (const f of world.friends) {
     f.age += dt;
-    f.y += 50 * dt;
+    f.y += 60 * dt;
     if (f.passed) { if (f.age > f.passed + 0.6) f.gone = true; continue; }
-    follow(f, powers.magnet ? 160 : 24);
+    const wanted = f.n == null || f.n === needed(world);
+    if (wanted) follow(f, powers.magnet ? 160 : 24 + world.missed * 25);
     f.x = f.baseX + Math.sin(f.age * 1.4) * 18;
-    if (f.y > H + 50) f.gone = true;
-    else if (world.phase !== 'party' && p.hearts > 0 && (f.kind === 'hoop' ? Math.abs(f.x - p.x) < 40 && Math.abs(f.y - p.y) < 22 : near(f, p, 60))) {
+    if (f.y > H + 50) { f.gone = true; if (wanted) world.missed += 1; } else if (world.phase !== 'party' && p.hearts > 0 && (f.kind === 'hoop' ? Math.abs(f.x - p.x) < 40 && Math.abs(f.y - p.y) < 22 : near(f, p, 60))) {
+      if (!wanted) { // bukan gilirannya: diingatkan angka yang dicari, tanpa hukuman
+        if (!world.wrongIn) { world.wrongIn = 4; events.push({ type: 'wrong', n: needed(world) }); }
+        continue;
+      }
+      world.missed = 0;
       if (f.kind === 'hoop') f.passed = f.age; else f.gone = true;
       world.got += 1;
       world.coins += 1;
-      events.push({ type: 'rescue', x: f.x, y: f.y });
+      events.push({ type: 'rescue', n: f.n, x: f.x, y: f.y });
     }
   }
   for (const o of world.trees) { o.age += dt; o.y += GROUND * dt; if (o.y > H + 60) o.gone = true; }
@@ -330,7 +459,7 @@ export function step(world, dt, rng = Math.random) {
       s.x += (p.x - s.x) / d * Math.min(d, v * dt);
       s.y += (p.y - s.y) / d * Math.min(d, v * dt);
     } else {
-      s.vy = Math.min(88, s.vy + 150 * dt);
+      s.vy = Math.min(112, s.vy + 170 * dt);
       s.x = clamp(s.x + s.vx * dt, 16, world.w - 16);
       s.y += s.vy * dt;
       s.vx *= 1 - dt;
@@ -346,7 +475,7 @@ export function step(world, dt, rng = Math.random) {
   for (const g of world.gifts) {
     if (g.gone) continue;
     g.age += dt;
-    g.y += 46 * dt;
+    g.y += 58 * dt;
     follow(g, 34);
     g.x = g.baseX + Math.sin(g.age * 1.2) * 26;
     if (g.y > H + 50) { g.gone = true; world.giftIn = Math.min(world.giftIn, 4); } else if (near(g, p, 58) && p.hearts > 0) {
@@ -365,23 +494,24 @@ export function step(world, dt, rng = Math.random) {
       l.y += (p.y - l.y) / d * Math.min(d, 170 * dt);
     } else {
       l.x += l.vx * dt;
-      l.y += 52 * dt;
+      l.y += 64 * dt;
       if ((l.x < 28 && l.vx < 0) || (l.x > world.w - 28 && l.vx > 0)) l.vx *= -1;
     }
     if (l.y > H + 30) { l.y = -30; l.misses += 1; }
-    if (world.phase !== 'party' && p.hearts > 0 && near(l, p, 56)) {
+    if (world.phase !== 'party' && p.hearts > 0 && near(l, p, 60)) {
       l.gone = true;
       world.spelled += 1;
-      world.letterIn = 2.5;
+      world.letterIn = 1.6;
       events.push({ type: 'letter', letter: l.letter, n: l.n, x: l.x, y: l.y });
     }
   }
 
   // Soal yang sedang terbuka diselesaikan dulu; tujuannya diperiksa lagi sesudahnya.
   const asking = events.some(e => e.type === 'gift' || e.type === 'tired');
-  if (world.phase === 'fly' && world.got >= world.goal && world.spelled >= world.word.length && !asking) {
+  if (world.phase === 'fly' && world.got >= world.goal && world.spelled >= world.word.length && !asking && !world.enemies.some(e => e.mini && !e.gone)) {
     if (level.type === 'boss') { addBoss(world); events.push({ type: 'boss' }); } else party(world, events, rng, 3);
   }
+  for (const e of world.enemies) if (e.gone) e.beam = null;
   for (const k of LISTS) world[k] = world[k].filter(o => !o.gone);
   if (world.phase === 'party') {
     world.endIn -= dt;

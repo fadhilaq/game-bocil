@@ -1,11 +1,11 @@
-import { LEVELS, inLang } from '../../shared/js/challenges.js';
+import { LEVELS, NUMBER_WORDS, inLang } from '../../shared/js/challenges.js';
 import { art, hasArt } from '../../shared/js/art.js';
 import { ICONS } from '../../shared/js/icons.js';
 import { segment, navButton, confetti } from '../../shared/js/ui.js';
 import { askQuiz } from '../../shared/js/quiz.js';
 import { speak, setSound, setMusic, setLang, addVoices, sfx, tone, hasVoice } from '../../shared/js/sound.js';
 import { watchUpdates, keepData } from '../../pwa.js';
-import { H, HEARTS, newWorld, step, steer, resize, givePower, giveStars, revive, rest } from './world.js';
+import { H, HEARTS, POWERS, POWER_TIME, canUse, collect, newWorld, step, steer, resize, giveStars, revive, rest, usePower } from './world.js';
 import { COUNT, STAGES, WORLDS, isOpen, labelOf, levelAt, nextLevel } from './levels.js';
 import { TOPICS, makeQuestion } from './quiz.js';
 import { SHELVES, buy, itemOf, owns, purse, wear } from './shop.js';
@@ -45,7 +45,8 @@ let world = newWorld({ level: chosen });
 let last = {}; // soal sebelumnya
 let applyUpdate = null;
 let goalPicture = '';
-let spell = null; // { word, picture } di level ini
+let spell = null; // { word, picture } di level ini; null di misi penyelamatan, yang memakai angka
+let lastFrom = 0; // angka pertama misi sebelumnya
 let shelf = 'goggles'; // rak bengkel yang terbuka
 let tried = null; // barang yang sedang dilihat; boleh dicoba sebelum dibeli
 const view = makeView($('sky'));
@@ -104,9 +105,9 @@ function shopCard() {
 
 function wonCard() {
   const next = chosen + 1 < COUNT ? chosen + 1 : null;
-  const letters = [...spell.word].map((a, i) => `<i style="--c:${LETTER_COLORS[i]};--i:${i}">${a}</i>`).join('');
-  const picture = hasArt(spell.picture) ? art(spell.picture) : svg(spell.picture);
-  return `<h2>${tx.won}</h2><button type="button" class="spelled" id="hear-word" aria-label="${spell.word}. ${tx.hear}"><span class="pic">${picture}</span><span class="tiles">${letters}</span></button><p class="cup">${svg('star')}${tx.wonStars(world.coins)}</p>${next != null ? mainButton('next', tx.next(labelOf(next))) : ''}<div class="pair"><button type="button" id="start">${tx.again}</button><button type="button" id="map">${tx.back}</button></div>`;
+  const letters = signs().map((a, i) => `<i style="--c:${LETTER_COLORS[i % 5]};--i:${i}">${a}</i>`).join('');
+  const picture = !spell ? svg(`friend-${world.level.world.friends[0]}`) : hasArt(spell.picture) ? art(spell.picture) : svg(spell.picture);
+  return `<h2>${tx.won}</h2><button type="button" class="spelled" id="hear-word" aria-label="${signs().join(spell ? '' : ' ')}. ${tx.hear}"><span class="pic">${picture}</span><span class="tiles ${spell ? '' : 'six'}">${letters}</span></button><p class="cup">${svg('star')}${tx.wonStars(world.coins)}</p>${next != null ? mainButton('next', tx.next(labelOf(next))) : ''}<div class="pair"><button type="button" id="start">${tx.again}</button><button type="button" id="map">${tx.back}</button></div>`;
 }
 
 function showCard() {
@@ -129,6 +130,7 @@ function setState(next) {
   document.body.classList.toggle('shopping', state === 'shop');
   $('hud').hidden = !flying;
   $('word').hidden = !flying;
+  $('powers').hidden = !flying;
   showCard();
   fit();
 }
@@ -147,9 +149,42 @@ function showHud() {
 
 // Huruf yang belum didapat tampak samar, jadi anak bisa melihat huruf apa yang dicari.
 function showWord() {
-  $('word').innerHTML = [...world.word].map((a, i) => `<i class="${i < world.spelled ? 'got' : ''}" style="--c:${LETTER_COLORS[i]}">${a}</i>`).join('');
-  $('word').setAttribute('aria-label', tx.spelling(world.word, world.spelled));
+  const got = spell ? world.spelled : world.got;
+  const all = signs();
+  $('word').innerHTML = all.map((a, i) => `<i class="${i < got ? 'got' : ''}" style="--c:${LETTER_COLORS[i % 5]}">${a}</i>`).join('');
+  $('word').setAttribute('aria-label', spell ? tx.spelling(world.word, got) : tx.counting(all[0], all.at(-1), got));
 }
+// Yang dikumpulkan di level ini: huruf dari sebuah kata, atau angka berurutan.
+const signs = () => (spell ? [...spell.word] : Array.from({ length: world.goal }, (_, i) => world.from + i));
+const numberWord = n => NUMBER_WORDS[settings.lang][n];
+const sayResult = () => (spell ? tx.sayWord(spell.word) : tx.sayCount(numberWord(world.from), numberWord(world.from + world.goal - 1)));
+
+// ---------- Simpanan hadiah ----------
+// Hadiah disimpan di tombol bawah dan dipakai saat ditekan. Simpanannya dibawa ke level berikutnya.
+function showPowers() {
+  $('powers').setAttribute('aria-label', tx.powerBar);
+  $('powers').innerHTML = POWERS.map(p => `<button type="button" data-power="${p}" aria-label="${tx.powers[p]}, ${tx.has(world.bag[p])}">${svg(p)}<b>${world.bag[p] || ''}</b></button>`).join('');
+  markPowers();
+}
+function markPowers() {
+  for (const button of $('powers').children) {
+    const p = button.dataset.power;
+    const left = world.powers[p] || 0;
+    button.classList.toggle('empty', !world.bag[p] && !left);
+    button.classList.toggle('ready', canUse(world, p));
+    button.classList.toggle('active', left > 0);
+    button.style.setProperty('--left', left / POWER_TIME);
+  }
+}
+function trigger(p) {
+  if (state !== 'fly' || !usePower(world, p)) return;
+  saveBag();
+  showPowers();
+  showHud();
+  sfx.up();
+  say(tx.sayPower[p]);
+}
+function saveBag() { progress.bag = { ...world.bag }; save(PROGRESS_KEY, progress); }
 
 // ---------- Menu, mulai, jeda ----------
 const idleWorld = () => { const w = newWorld({ w: view.fit(), level: chosen }); steer(w, w.w / 2, H * 0.2); w.player.y = w.player.toY; w.player.safe = 0; return w; };
@@ -198,12 +233,19 @@ function brief(i) {
 function start() {
   setState('fly');
   view.clear();
-  spell = wordFor(chosen, progress.done[labelOf(chosen)] || 0, settings.lang);
-  world = newWorld({ w: view.fit(), pace: settings.speed, level: chosen, word: spell.word });
+  const numbers = levelAt(chosen).type === 'rescue';
+  spell = numbers ? null : wordFor(chosen, progress.done[labelOf(chosen)] || 0, settings.lang);
+  // Urutan angka mulai dari 1 sampai 5 (tingkat mudah) atau 1 sampai 7, dan tidak sama dua kali berturut-turut.
+  const starts = Array.from({ length: settings.level ? 7 : 5 }, (_, i) => i + 1).filter(n => n !== lastFrom);
+  const from = numbers ? starts[Math.floor(Math.random() * starts.length)] : 1;
+  if (numbers) lastFrom = from;
+  world = newWorld({ w: view.fit(), pace: settings.speed, level: chosen, word: spell?.word, from, bag: progress.bag });
   const { type, world: w } = world.level;
   goalPicture = svg(w.friends.length && type !== 'fly' && type !== 'boss' ? `friend-${w.friends[0]}` : type === 'fire' ? 'tree-happy' : 'star');
   showHud();
   showWord();
+  showPowers();
+  if (numbers) say(tx.sayFind(numberWord(from)));
   keepData();
   $('sky').focus({ preventScroll: true });
 }
@@ -239,7 +281,7 @@ $('card').addEventListener('click', e => {
   if (button.id === 'buy') return purchase();
   if (button.id === 'brief') return open(chosen) ? brief(chosen) : say(tx.sayLocked);
   if (button.id === 'next') brief(chosen + 1);
-  if (button.id === 'hear-word') say(tx.sayWord(spell.word));
+  if (button.id === 'hear-word') say(sayResult());
   if (button.id === 'start') start();
   if (button.id === 'resume') resume();
   if (button.id === 'map') { if (state === 'won' && chosen + 1 < COUNT) chosen += 1; showMap(); }
@@ -258,10 +300,10 @@ async function ask(power) {
   if (!power) say(tx.sayTired);
   const right = await askQuiz($('challenge'), c, {
     tx, why: power ? tx.whyGift : tx.whyTired, guard: 500,
-    answered: success => ({ say: success ? [tx.sayRight, power ? tx.sayPower[power] : tx.sayFull] : [power ? tx.sayGiftNo : tx.sayTiredNo], hold: 1800 }),
+    answered: success => ({ say: success ? [tx.sayRight, power ? tx.sayGot[power] : tx.sayFull] : [power ? tx.sayGiftNo : tx.sayTiredNo], hold: 1800 }),
   });
   if (!power) revive(world, right);
-  else if (right) { givePower(world, power); sfx.up(); } else giveStars(world, 3);
+  else if (right) { collect(world, power); saveBag(); showPowers(); sfx.up(); } else giveStars(world, 3);
   rest(world, 2.5);
   showHud();
   setState('fly');
@@ -270,14 +312,20 @@ async function ask(power) {
 }
 
 // ---------- Kejadian di langit ----------
-function react({ type, kind, power, letter, x, y }) {
-  if (type === 'pop') { view.puff(x, y, kind === 'boss' ? 2.4 : 1); tone(420, 0, 0.16, 760); }
+function react({ type, kind, power, letter, n, x, y }) {
+  if (type === 'pop') { view.puff(x, y, kind === 'boss' ? 3.2 : kind === 'mini' ? 1.8 : 1); tone(420, 0, 0.16, 760); }
   if (type === 'hit') tone(300, 0, 0.06, 360);
   if (type === 'star') { tone(880, 0, 0.1); tone(1175, 0.07, 0.16); showHud(); }
   if (type === 'bump') { sfx.bad(); view.puff(x, y, 0.8); showHud(); }
   if (type === 'tired') { sfx.down(); view.puff(x, y, 1); showHud(); ask(); }
   if (type === 'gift') ask(power);
-  if (type === 'rescue') { [523, 659, 880].forEach((f, i) => tone(f, i * 0.08, 0.16)); showHud(); }
+  if (type === 'rescue') { [523, 659, 880].forEach((f, i) => tone(f, i * 0.08, 0.16)); showHud(); showWord(); if (n) say(numberWord(n), { queue: true }); }
+  if (type === 'wrong') say(tx.sayFind(numberWord(n)));
+  if (type === 'crack') { tone(620, 0, 0.08, 980); tone(980, 0.06, 0.12); }
+  if (type === 'block') tone(520, 0, 0.1, 260);
+  if (type === 'shoot') tone(240, 0, 0.09, 150);
+  if (type === 'mini') { tone(165, 0, 0.3, 120); tone(165, 0.35, 0.3, 120); say(tx.sayMini, { queue: true }); }
+  if (type === 'angry') { tone(110, 0, 0.6, 60); say(tx.sayAngry); }
   if (type === 'out') { view.puff(x, y, 0.8); tone(700, 0, 0.25, 300); tone(880, 0.15, 0.16); showHud(); }
   if (type === 'letter') {
     (world.spelled === world.word.length ? [659, 784, 988, 1319] : [659, 988]).forEach((f, i) => tone(f, i * 0.09, 0.16));
@@ -285,6 +333,7 @@ function react({ type, kind, power, letter, x, y }) {
     say(tx.sayLetter(letter), { queue: true });
   }
   if (type === 'zap') tone(180, 0, 0.3, 70);
+  if (type === 'boss') [0, 0.55, 1.1].forEach(at => tone(98, at, 0.45, 73));
   if (type === 'boss') say(tx.sayBoss[world.level.place], { queue: true });
   if (type === 'won') {
     progress.stars += world.coins;
@@ -294,7 +343,7 @@ function react({ type, kind, power, letter, x, y }) {
     setState('won');
     sfx.win();
     confetti();
-    say([chosen === COUNT - 1 ? tx.sayAllDone : tx.sayWon[world.level.type], tx.sayWord(spell.word)]);
+    say([chosen === COUNT - 1 ? tx.sayAllDone : tx.sayWon[world.level.type], sayResult()]);
   }
 }
 
@@ -305,6 +354,7 @@ function frame(now) {
   if (state === 'fly') {
     moveByKeys(dt);
     for (let left = dt; left > 0.0001 && state === 'fly'; left -= STEP) step(world, Math.min(left, STEP)).forEach(react);
+    markPowers();
   } else if (state === 'shop') {
     world.t += dt;
     Object.assign(world.player, { x: world.w / 2, y: H * 0.12, tilt: Math.sin(world.t * 1.2) * 0.08 });
@@ -327,7 +377,7 @@ function point(e) {
   if (e.type === 'pointerdown') finger = e.pointerId;
   if (state !== 'fly' || (e.pointerType !== 'mouse' && e.pointerId !== finger)) return;
   const [x, y] = view.toWorld(e);
-  steer(world, x, y - (e.pointerType === 'mouse' ? 0 : 62));
+  steer(world, x, y - (e.pointerType === 'mouse' ? 0 : 78));
 }
 for (const type of ['pointerdown', 'pointermove']) $('sky').addEventListener(type, point);
 
@@ -337,12 +387,18 @@ addEventListener('keydown', e => {
   if (state !== 'fly') return;
   if (ARROWS[e.key]) { held.add(e.key); e.preventDefault(); }
   if (e.key === 'Escape') pause();
+  if (POWERS[e.key - 1]) trigger(POWERS[e.key - 1]);
 });
 addEventListener('keyup', e => held.delete(e.key));
 addEventListener('blur', () => held.clear());
 function moveByKeys(dt) {
   for (const key of held) steer(world, world.player.toX + ARROWS[key][0] * 380 * dt, world.player.toY + ARROWS[key][1] * 380 * dt);
 }
+
+// Langsung dipakai saat disentuh, sementara jari lain tetap menggerakkan pesawat. click hanya untuk papan ketik.
+const powerOf = e => e.target.closest('[data-power]')?.dataset.power;
+$('powers').addEventListener('pointerdown', e => trigger(powerOf(e)));
+$('powers').addEventListener('click', e => { if (!e.detail) trigger(powerOf(e)); });
 
 function fit() { resize(world, view.fit()); }
 new ResizeObserver(fit).observe($('stage'));
