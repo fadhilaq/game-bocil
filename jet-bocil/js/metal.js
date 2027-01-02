@@ -21,3 +21,17 @@ export const rivets = points => `<g fill="#0a0e14" fill-opacity=".55" stroke="no
 export const lamp = (x, y, r = 3, color = '#ff3b2f') => `<circle cx="${x}" cy="${y}" r="${r * 2.1}" fill="${color}" fill-opacity=".28" stroke="none"/><circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="#0a0e14" stroke-width="1"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.35}" fill="#fff" stroke="none"/>`;
 // Laras meriam tegak, ujungnya di bawah.
 export const barrel = (x, y, long, wide, fill) => `<path d="M${x - wide / 2} ${y}h${wide}v${long}h${-wide}z" fill="${fill}"/><path d="M${x - wide / 2 - 1.5} ${y + long - 6}h${wide + 3}v8h${-wide - 3}z" fill="#20262e"/>`;
+
+// Warna logam: [gelap, sedang, terang].
+export const GUN = ['#1d232b', '#465260', '#8d9bab'];
+export const RED = ['#3a0f10', '#8e2420', '#e0604a'];
+export const OLIVE = ['#23291c', '#55603c', '#98a468'];
+export const SNOW = ['#4a5660', '#a9b6c0', '#eef4f8'];
+export const SAND = ['#3f321f', '#8d744c', '#d2b986'];
+export const VOID = ['#15172a', '#454b78', '#a3abe0'];
+export const NAVY = ['#1a2430', '#4a5b6c', '#a3b4c2'];
+export const defs = (...list) => `<defs>${list.join('')}</defs>`;
+export const vents = (x, y, n, w = 10) => `<path d="${Array.from({ length: n }, (_, i) => `M${x} ${y + i * 4}h${w}`).join('')}" stroke="#0a0e14" stroke-width="2"/>`;
+export const engine = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1a1f26"/><circle cx="${x}" cy="${y}" r="${r * 0.72}" fill="url(#hot)" stroke="none"/><path d="M${x - r * 0.7} ${y}h${r * 1.4}M${x} ${y - r * 0.7}v${r * 1.4}" stroke-width="1" stroke-opacity=".6"/>`;
+export const HOT = glow('hot', '#ffb14a', '#8a1a0c');
+export const track = (x, w, top, bottom) => `<rect x="${x}" y="${top}" width="${w}" height="${bottom - top}" rx="5" fill="#171b20"/><path d="${Array.from({ length: Math.floor((bottom - top - 6) / 6) }, (_, i) => `M${x + 2} ${top + 6 + i * 6}h${w - 4}`).join('')}" stroke="#4b545e" stroke-width="2"/>`;

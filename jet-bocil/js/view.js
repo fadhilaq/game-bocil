@@ -1,10 +1,10 @@
 // Menggambar medan perang ke canvas. Tidak mengubah aturan permainan.
-import { BOLT, GROUND, H, beamOf, boltOf, needed } from '../../shared/js/flight/world.js';
+import { BOLT, GROUND, H, beamOf, boltOf, kindOf, needed } from '../../shared/js/flight/world.js';
 import { alarm, beams, friend, glow, letter, makeStage, meter, rain } from '../../shared/js/flight/paint.js';
 import { CHAIN, makeBlasts } from './blast.js';
 import { JETS } from './jets.js';
 import { dress, draw, sizeSprites } from './sprites.js';
-import { LOOP, makeTerrain } from './terrain.js';
+import { LOOP, SKIES, makeTerrain } from './terrain.js';
 import { ENEMIES } from './world.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -12,8 +12,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TURRETS = {
   tank: [['turret-tank', 0, -2, 0.95]], ship: [['turret-ship', 0, 34, 0.62], ['turret-ship', 0, -42, 0.62]],
   megatank: [['turret-big', 0, 0, 1.25]], battleship: [['turret-big', 0, 50, 0.78], ['turret-big', 0, -74, 0.7]], fortress: [['turret-big', -58, 2, 0.6], ['turret-big', 58, 2, 0.6]],
+  cannon: [['turret-tank', 0, 0, 1.15]], sub: [], megasub: [['turret-big', 0, -50, 0.55]], leviathan: [['turret-ship', -84, -6, 0.9], ['turret-ship', 84, -6, 0.9]],
 };
 const ROTORS = { heli: [[0, 3, 0.9]] };
+const SPIN = { mine: 0.5, rock: 0.4, spout: -2 };
 const METER = { back: '#12161c', edge: '#8d9bab', fill: '#ff8a1f' };
 const aim = (x, y, p) => Math.atan2(x - p.x, p.y - y);
 
@@ -25,9 +27,11 @@ export function makeView(canvas) {
   const clouds = Array.from({ length: 5 }, (_, i) => ({ x: (i * 0.37 + 0.1) % 1, y: i * 210, size: 1.3 + (i % 3) * 0.7, v: 76 + (i % 3) * 22 }));
   let nozzles = JETS.falcon.nozzles;
   let smokeIn = 0;
+  let king = 'fortress';
+  let sky = SKIES.hills;
 
   // Bayangan jatuh ke kanan bawah; makin tinggi terbangnya, makin jauh bayangannya.
-  const shade = (name, x, y, low, look) => draw(ctx, name, x + (low ? 5 : 26), y + (low ? 7 : 40), { ...look, size: look.size * (low ? 1 : 0.82), alpha: low ? 0.4 : 0.26, shadow: true });
+  const shade = (name, x, y, low, look) => (low || !sky.empty) && draw(ctx, name, x + (low ? 5 : 26), y + (low ? 7 : 40), { ...look, size: look.size * (low ? 1 : 0.82), alpha: low ? 0.4 : 0.26, shadow: true });
   function machine(name, x, y, t, p, look = {}) {
     const low = ENEMIES[name]?.low;
     shade(name, x, y, low, { size: 1, ...look });
@@ -46,7 +50,7 @@ export function makeView(canvas) {
     burst: blasts.burst,
     // Raksasa: bangkainya tetap tampak selama ledakan berantai.
     chain(x, y, model, chain) {
-      const name = model === 'boss' ? 'fortress' : model;
+      const name = model === 'boss' ? king : model;
       const size = model === 'boss' ? 1.1 : 1;
       blasts.wreck(x, y, (c, w, alpha) => draw(c, name, w.x, w.y, { size: size * (1 - w.age * 0.035), alpha, turn: w.age * (ENEMIES[name]?.low ? 0 : 0.05) }), CHAIN[chain], ENEMIES[name]?.low);
     },
@@ -55,6 +59,8 @@ export function makeView(canvas) {
       const { scale, w } = stage;
       const { place } = world.level;
       const moved = t * GROUND;
+      king = world.level.world.boss;
+      sky = SKIES[place] || SKIES.hills;
       blasts.step(dt);
       const [sx, sy] = blasts.offset();
       if (ground.place !== place) ground = { place, tile: makeTerrain(place, w, scale) };
@@ -65,29 +71,28 @@ export function makeView(canvas) {
       ctx.translate(sx, sy);
       blasts.ground(ctx);
 
-      const order = [...world.enemies].sort((a, b) => (rules.enemies[b.kind].low || 0) - (rules.enemies[a.kind].low || 0) || a.r - b.r);
-      const paintEnemy = e => {
+      const order = world.enemies.map(e => ({ e, low: Boolean(kindOf(world, e).low) })).sort((a, b) => a.e.r - b.e.r);
+      const paintEnemy = ({ e, low }) => {
         const boss = e.kind === 'boss';
         const name = boss ? world.level.world.boss : e.kind;
-        const { low } = rules.enemies[e.kind];
-        const turn = low ? 0 : e.baseX == null && e.kind === 'fighter' ? aim(0, 0, { x: e.vx, y: e.vy }) : Math.sin(e.age * 1.7) * (boss ? 0.02 : 0.07);
+        const turn = low ? 0 : e.baseX == null && ['fighter', 'raider'].includes(e.kind) ? aim(0, 0, { x: e.vx, y: e.vy }) : Math.sin(e.age * 1.7) * (boss ? 0.02 : 0.07);
         if (beamOf(e)) beams(ctx, e, t);
         if (boss || e.mini) glow(ctx, e, t);
         machine(name, e.x, e.y, t, p, { size: (boss ? 1.1 : 1) * (e.hit ? 1.025 : 1), turn });
         if (e.armor) draw(ctx, e.armor > 1 ? 'armor' : 'armor-cracked', e.x, e.y, { size: (e.r + 24) / 50 });
         if (boss || e.mini) meter(ctx, e.x, e.y + e.r + (boss ? 40 : 30), e.hp / e.max, boss ? 75 : 46, e.angry, METER);
       };
-      order.filter(e => rules.enemies[e.kind].low).forEach(paintEnemy);
-      if (place !== 'base') for (const c of clouds) {
+      order.filter(o => o.low).forEach(paintEnemy);
+      if (sky.cloud) for (const c of clouds) {
         if (!calm.matches) c.y += c.v * dt;
         if (c.y > H + 130) c.y = -130;
-        cloud(ctx, c.x * w, c.y, c.size, place === 'storm' ? '60, 70, 82' : '206, 216, 224');
+        cloud(ctx, c.x * w, c.y, c.size, sky.cloud);
       }
-      if (place === 'storm') rain(ctx, w, calm.matches ? 0 : t);
+      if (sky.rain) rain(ctx, w, calm.matches ? 0 : t);
 
       for (const h of world.hazards) hazard(ctx, h);
       for (const f of world.friends) friend(ctx, draw, f, f.n === needed(world), t);
-      order.filter(e => !rules.enemies[e.kind].low).forEach(paintEnemy);
+      order.filter(o => !o.low).forEach(paintEnemy);
       blasts.wrecks(ctx);
       for (const b of world.bones) draw(ctx, 'bullet', b.x, b.y, { turn: Math.atan2(b.vx, rules.guns.speed) });
       for (const m of world.missiles) { draw(ctx, 'missile', m.x, m.y, { size: 0.85, turn: Math.atan2(m.vx, -m.vy) }); if (dt) blasts.trail(m.x - m.vx * 0.05, m.y - m.vy * 0.05); }
@@ -136,7 +141,7 @@ function cloud(ctx, x, y, size, color) {
 function hazard(ctx, h) {
   const bolt = boltOf(h);
   if (bolt === 'strike') draw(ctx, 'bolt', h.x, h.y + 20 + BOLT / 2, { size: BOLT / 190 });
-  draw(ctx, bolt === 'warn' ? 'storm-warn' : h.kind, h.x, h.y, { size: h.kind === 'storm' ? 1.15 : 1, turn: h.kind === 'mine' ? h.age * 0.5 : 0 });
+  draw(ctx, bolt === 'warn' ? 'storm-warn' : h.kind, h.x, h.y, { size: h.kind === 'storm' ? 1.15 : h.size || 1, turn: (SPIN[h.kind] || 0) * h.age });
 }
 
 // Semburan mesin jet: panjangnya berdenyut pelan.

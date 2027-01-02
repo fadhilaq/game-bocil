@@ -1,4 +1,4 @@
-// Memainkan kelima level Jet Bocil di browser dengan ukuran layar dan bahasa berbeda, lalu hanggar, berkas simpanan dan setelan; kurang dari satu menit.
+// Memainkan kedua puluh level Jet Bocil di browser dengan ukuran layar dan bahasa berbeda, lalu hanggar, berkas simpanan dan setelan; sekitar satu menit.
 // Jalankan: node tools/check-play-jet.cjs [FOLDER_GAMBAR]. Perlu Playwright. Baris ERR, EXTERNAL, 4xx, UNRECORDED, atau "false" berarti ada masalah.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -29,38 +29,40 @@ async function open(browser, srv, { lang, w, h, speed, done, save }) {
 }
 
 async function play(browser, srv, o) {
-  const done = Object.fromEntries(Array.from({ length: o.n - 1 }, (_, i) => [`1-${i + 1}`, 1]));
+  const nameOf = i => `${Math.ceil(i / 5)}-${(i - 1) % 5 + 1}`;
+  const label = nameOf(o.n);
+  const done = Object.fromEntries(Array.from({ length: o.n - 1 }, (_, i) => [nameOf(i + 1), 1]));
   const { p, say, finish } = await open(browser, srv, { ...o, done });
-  say('later levels closed', await p.$$eval('.levels .closed', x => x.length) === 5 - o.n);
+  say('later levels closed', await p.$$eval('.levels .closed', x => x.length) === 4 - (o.n - 1) % 5);
   say('nothing wider than the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.click('#brief');
-  await p.screenshot({ path: `${S}${o.w}-${o.n}-brief.png` });
+  await p.screenshot({ path: `${S}${o.w}-${label}-brief.png` });
   await p.click('#start');
   const box = await p.locator('#sky').boundingBox();
-  const end = Date.now() + 55000;
+  const end = Date.now() + 110000;
   let won = false; let quizzes = 0; let wasOpen = false; let shots = 0;
   for (let i = 0; Date.now() < end && !won; i++) {
     const at = await p.evaluate(look);
     won = at.won;
     if (at.quiz) {
-      if (!wasOpen) { quizzes += 1; if (quizzes === 1) await p.screenshot({ path: `${S}${o.w}-${o.n}-quiz.png` }); }
+      if (!wasOpen) { quizzes += 1; if (quizzes === 1) await p.screenshot({ path: `${S}${o.w}-${label}-quiz.png` }); }
       await p.evaluate(answer);
       await p.waitForTimeout(40);
     } else if (!won) {
-      if (i % 110 === 60 && shots < 3) { shots += 1; await p.screenshot({ path: `${S}${o.w}-${o.n}-${shots}.png` }); }
+      if (i % 110 === 60 && shots < 3) { shots += 1; await p.screenshot({ path: `${S}${o.w}-${label}-${shots}.png` }); }
       await p.mouse.move(box.x + box.width * (0.5 + 0.42 * Math.sin(i / 8)), box.y + box.height * (0.74 + 0.1 * Math.sin(i / 11)));
       if (at.ready && i % 9 === 0) await p.evaluate(() => document.querySelector('#powers .ready')?.click());
       await p.waitForTimeout(12);
     }
     wasOpen = at.quiz;
   }
-  say(`1-${o.n}`, won, `${quizzes} soal`);
+  say(label, won, `${quizzes} soal`);
   if (won) {
     const saved = await p.evaluate(() => JSON.parse(localStorage['jet-bocil:progress']));
-    say('saved', saved.done[`1-${o.n}`] === 1 && saved.stars > 5, `${saved.stars} bintang`);
-    say('next level offered', Boolean(await p.$('#next')) === o.n < 5);
+    say('saved', saved.done[label] === 1 && saved.stars > 5, `${saved.stars} bintang`);
+    say('next level offered', Boolean(await p.$('#next')) === o.n < 20);
     await p.waitForTimeout(900);
-    await p.screenshot({ path: `${S}${o.w}-${o.n}-won.png` });
+    await p.screenshot({ path: `${S}${o.w}-${label}-won.png` });
   }
   await finish();
 }
@@ -128,12 +130,13 @@ async function menus(browser, srv, o) {
 (async () => {
   const srv = await serve(path.join(__dirname, '..'));
   const browser = await chromium.launch();
-  await Promise.all([
-    play(browser, srv, { n: 1, lang: 'id', w: 390, h: 844, speed: 0 }), play(browser, srv, { n: 2, lang: 'en', w: 320, h: 568, speed: 0 }),
-    play(browser, srv, { n: 3, lang: 'id', w: 820, h: 1180, speed: 1 }), play(browser, srv, { n: 4, lang: 'en', w: 1280, h: 800, speed: 1 }),
-    play(browser, srv, { n: 5, lang: 'id', w: 390, h: 844, speed: 0 }),
-    menus(browser, srv, { lang: 'id', w: 390, h: 844 }), menus(browser, srv, { lang: 'en', w: 320, h: 568 }), menus(browser, srv, { lang: 'id', w: 1280, h: 800 }),
-  ]);
+  const SIZES = [{ lang: 'id', w: 390, h: 844, speed: 0 }, { lang: 'en', w: 320, h: 568, speed: 0 }, { lang: 'id', w: 820, h: 1180, speed: 1 }, { lang: 'en', w: 1280, h: 800, speed: 1 }];
+  // Ukuran layarnya bergeser di setiap dunia, jadi setiap raja dilawan di layar yang berbeda.
+  const jobs = [
+    ...Array.from({ length: 20 }, (_, i) => () => play(browser, srv, { ...SIZES[i % 4], n: i + 1 })).reverse(),
+    () => menus(browser, srv, { lang: 'id', w: 390, h: 844 }), () => menus(browser, srv, { lang: 'en', w: 320, h: 568 }), () => menus(browser, srv, { lang: 'id', w: 1280, h: 800 }),
+  ];
+  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
   await browser.close();
   srv.close();
   console.log('gambar di', S);

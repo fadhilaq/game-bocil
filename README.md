@@ -6,7 +6,7 @@ Web games for my toddler. Plain HTML, CSS and JavaScript. They can be installed 
 | --- | --- | --- |
 | Ular Tangga Bocil dan Dokter | [`ular-tangga/`](ular-tangga/) | Snakes and ladders in Indonesian or English for ages 3 to 4, with a spoken question (numbers, colours, animals, shapes, family) after every move. Four board sizes, adjustable ladders and snakes, two dice on the largest board, harder timed questions for adults, a team mode, stickers, a leaderboard and a progress report |
 | Pupfight | [`pupfight/`](pupfight/) | A gentle upward-scrolling plane game for ages 3 to 4. A puppy throws bones at animals in planes, boats, tanks and rockets, who turn into clouds and stars to collect. Four worlds (sky, ocean, land, space) of five levels each: collecting flights, a mission (rescue, air show or fire-fighting), and a friendly giant. Gifts and a tired plane open a spoken question (numbers, letters, colours, animals, things, shapes). No game over |
-| Jet Bocil | [`jet-bocil/`](jet-bocil/) | A darker, metallic jet fighter game for ages 3 to 4, built on the same rules as Pupfight. Guns and homing missiles against machines only: drones, jets, helicopters, tanks and warships, with big machines along the way and a flying fortress at the end. One world of five levels (hills, desert, a number rescue in a storm, sea, enemy base). Stars buy jets, camouflage and weapon looks. Fewer and quicker questions, and no game over |
+| Jet Bocil | [`jet-bocil/`](jet-bocil/) | A darker, metallic jet fighter game for ages 3 to 4, built on the same rules as Pupfight. Guns and homing missiles against machines only: drones, jets, helicopters, tanks and warships, with big machines along the way. Four worlds (air, ground, water, space) of five levels each, all in a different place, with a number rescue as the third level and a giant boss at the end: a flying fortress, a tank fortress, a shark carrier and a mothership. Stars buy jets, camouflage and weapon looks. Fewer and quicker questions, and no game over |
 
 ## Run locally
 
@@ -71,7 +71,7 @@ A change there affects both games, so run both play checks.
 
 ### Jet Bocil
 
-`jet-bocil/js/levels.js` has the world; `stages` gives each level its own place, enemies and big machines. To add a world, add it there, a place in `terrain.js`, and its texts. `world.js` has the strengths and how often questions come. `jets.js` draws the player's jets, camouflage and weapons, `machines.js` the enemies, and `blast.js` the explosions. Explosions grow and fade softly, are at least half a second apart in a chain, and never light up the whole screen; keep it that way. `jet-bocil:progress` has the same form as Pupfight's.
+`jet-bocil/js/levels.js` has the four worlds; `stages` gives each level its own place, enemies and big machines. To add a world, add it there, its places in `terrain.js` (ground and sky), and its texts. Progress is saved by level number, so add worlds at the end and never reorder them. `world.js` has the strengths, the order of each boss's attacks (`plan`) and how often questions come. `jets.js` draws the player's jets, camouflage and weapons, `machines.js` and `fleet.js` the enemies and bosses, and `blast.js` the explosions. Explosions grow and fade softly, are at least half a second apart in a chain, and never light up the whole screen; keep it that way. `jet-bocil:progress` has the same form as Pupfight's.
 
 ### Save files
 

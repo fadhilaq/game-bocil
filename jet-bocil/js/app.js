@@ -13,7 +13,8 @@ import { ENEMIES, RULES } from './world.js';
 
 const effects = {
   pop({ kind, model, x, y }, view) {
-    if (!CHAIN[kind]) { view.burst(x, y, model === 'ship' ? 1.3 : model === 'drone' ? 0.75 : 1, ENEMIES[model]); boom(model === 'ship' ? 1.3 : 0.9); return; }
+    const size = ['ship', 'sub'].includes(model) ? 1.3 : model === 'drone' ? 0.75 : 1;
+    if (!CHAIN[kind]) { view.burst(x, y, size, ENEMIES[model]); boom(size > 1 ? size : 0.9); return; }
     view.chain(x, y, model, kind);
     for (const [at, , , size] of CHAIN[kind]) boom(size, at);
   },
@@ -51,12 +52,11 @@ setTune({
 
 // Ikon jet di tombol utama, mengikuti warna tulisannya.
 const MARK = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.500l2 6.500 8 7v2.500l-7.500-1.500-.5 3.500 3 2v1.500L12 22l-5 1v-1.500l3-2-.5-3.500L2 17.500V15l8-7z" fill="currentColor"/></svg>';
-const PICTURES = { hills: 'fighter', desert: 'tank', sea: 'ship', storm: 'friend-capsule' };
 
 startFlight({
   id: 'jet-bocil', text: TEXT, rules: RULES, levels: LEVELS, shop: SHOP, backup: BACKUP, words: WORDS,
   sprites: { svg, itemPicture, loadSprites }, makeView, effects, quick: true,
-  pictureOf: ({ type, place, world }) => (type === 'boss' ? world.boss : PICTURES[place]),
+  pictureOf: ({ type, enemies, world }) => (type === 'boss' ? world.boss : type === 'rescue' ? 'friend-capsule' : enemies[0]),
   mark: MARK, plane: 'jet', badge: 'jet',
   // Kalimat yang sama dengan Pupfight memakai rekamannya.
   voices: [new URL('../voice/', import.meta.url).href, new URL('../../pupfight/voice/', import.meta.url).href],

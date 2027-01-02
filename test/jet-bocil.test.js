@@ -10,6 +10,7 @@ import { pack as packPupfight, unpack as unpackPupfight } from '../pupfight/js/b
 import { JETS, PAINTS, WEAPONS } from '../jet-bocil/js/jets.js';
 import { hasSprite, itemPicture, svg } from '../jet-bocil/js/sprites.js';
 import { MACHINES } from '../jet-bocil/js/machines.js';
+import { SKIES } from '../jet-bocil/js/terrain.js';
 import { TEXT } from '../jet-bocil/js/text.js';
 import { WORDS } from '../jet-bocil/js/words.js';
 import { POWERS, giveStars, collect, newWorld, revive, step, steer, usePower } from '../shared/js/flight/world.js';
@@ -48,7 +49,7 @@ test('every level can be finished with wild steering, wrong answers, or without 
 });
 
 test('questions are clearly rarer than in Pupfight, and quicker', () => {
-  const count = rules => { let n = 0; for (let level = 0; level < 5; level++) for (let seed = 1; seed <= 10; seed++) { const { seen } = fly(rules, { seed, level, move: wild }); n += seen.gift + seen.tired; } return n / 50; };
+  const count = rules => { let n = 0; for (let level = 0; level < 20; level++) for (let seed = 1; seed <= 4; seed++) { const { seen } = fly(rules, { seed, level, move: wild }); n += seen.gift + seen.tired; } return n / 80; };
   const [jet, pup] = [count(RULES), count(PUPFIGHT)];
   assert.ok(jet < pup * 0.7, `${jet} against ${pup} questions per level`);
   for (const { id } of TOPICS) for (let i = 0; i < 200; i++) {
@@ -81,6 +82,26 @@ test('tanks and ships are far below, so the jet never bumps into them', () => {
   }
 });
 
+test('each boss fights in its own way, and the one on the ground cannot be bumped into', () => {
+  const fight = world => {
+    const w = quiet(world * 5 + 4);
+    Object.assign(w, { got: w.goal, fireIn: 1e9, missileIn: 1e9 });
+    w.player.safe = 1e9;
+    run(w, 30);
+    return w;
+  };
+  for (const world of [0, 1, 2, 3]) assert.equal(fight(world).enemies.filter(e => e.kind === 'boss').length, 1);
+  const touch = world => { const w = quiet(world * 5 + 4); w.player.safe = 0; w.fireIn = w.missileIn = 1e9; w.enemies.push({ kind: 'boss', hp: 99, max: 99, r: 84, x: w.player.x, y: w.player.y, vx: 0, vy: 0, hit: 0, age: 0, shootIn: 1e9, turn: 0 }); return step(w, 1 / 60).some(e => e.type === 'bump'); };
+  assert.deepEqual([0, 1, 2, 3].map(touch), [true, false, false, true]);
+});
+
+test('someone who finished the first five levels goes on to the second world', () => {
+  const { done } = BACKUP.readProgress({ done: { '1-1': 2, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 3 } });
+  assert.equal(Object.keys(done).length, 5);
+  assert.equal(LEVELS.nextLevel(done), 5);
+  assert.ok(LEVELS.isOpen(5, done) && !LEVELS.isOpen(6, done));
+});
+
 test('the jet still shoots during a rescue, and Pupfight still does not', () => {
   const rescue = LEVELS.levelAt(2);
   assert.equal(rescue.type, 'rescue');
@@ -92,10 +113,13 @@ test('the jet still shoots during a rescue, and Pupfight still does not', () => 
   assert.equal(p.bones.length + p.enemies.length + p.missiles.length, 0);
 });
 
-test('one world of five levels, and every machine, place and word has its picture and texts', () => {
-  assert.equal(LEVELS.COUNT, 5);
-  for (let i = 0; i < 5; i++) {
+test('four worlds of five levels with their own boss, and every machine, place and word has its picture and texts', () => {
+  assert.equal(LEVELS.COUNT, 20);
+  assert.equal(new Set(WORLDS.map(w => w.boss)).size, 4);
+  assert.equal(new Set(Array.from({ length: 20 }, (_, i) => LEVELS.levelAt(i).place)).size, 20);
+  for (let i = 0; i < 20; i++) {
     const level = LEVELS.levelAt(i);
+    assert.ok(SKIES[level.place], level.place);
     for (const kind of [...level.enemies, ...level.miniKinds, ...level.hazards]) assert.ok(hasSprite(kind), kind);
     for (const kind of level.miniKinds) assert.ok(ENEMIES[kind].big, kind);
     for (const lang of ['id', 'en']) {
@@ -103,7 +127,11 @@ test('one world of five levels, and every machine, place and word has its pictur
       assert.ok(tx.kinds[level.type] && tx.sayWon[level.type] && (level.type === 'boss' ? tx.sayBoss : level.type === 'fly' ? tx.sayWorld : tx.sayMission)[level.place], level.label);
     }
   }
-  assert.ok(hasSprite(WORLDS[0].boss) && hasSprite('friend-capsule'));
+  for (const { boss, icon } of WORLDS) {
+    assert.ok(hasSprite(boss) && hasSprite(icon) && ENEMIES[boss], boss);
+    if (ENEMIES[boss].plan?.includes('crew')) assert.ok(ENEMIES[ENEMIES[boss].crew], boss);
+  }
+  assert.ok(hasSprite('friend-capsule'));
   for (const name of Object.keys(MACHINES)) assert.ok(!/undefined|NaN/.test(svg(name)), name);
   for (const lang of ['id', 'en']) for (const [word, picture] of WORDS[lang]) assert.ok(/^[A-Z]{5}$/.test(word) && (hasArt(picture) || hasSprite(picture)), word);
 });
@@ -119,8 +147,8 @@ test('everything in the hangar can be drawn and has a name', () => {
 });
 
 test('Jet Bocil and Pupfight never read each other\'s save file', async () => {
-  const mine = BACKUP.readProgress({ stars: 80, spent: 25, done: { '1-1': 1, '2-1': 4 }, owned: ['eagle'], look: { jet: 'eagle' } });
-  assert.deepEqual([mine.done, mine.look], [{ '1-1': 1 }, { jet: 'eagle', paint: 'steel', weapon: 'gold' }]);
+  const mine = BACKUP.readProgress({ stars: 80, spent: 25, done: { '1-1': 1, '2-1': 4, '5-1': 4 }, owned: ['eagle'], look: { jet: 'eagle' } });
+  assert.deepEqual([mine.done, mine.look], [{ '1-1': 1, '2-1': 4 }, { jet: 'eagle', paint: 'steel', weapon: 'gold' }]);
   const file = await BACKUP.pack(mine);
   assert.deepEqual((await BACKUP.unpack(file)).progress, mine);
   assert.equal(await unpackPupfight(file), null);

@@ -1,14 +1,6 @@
 // Mesin perang musuh, raksasa dan rintangan, dilihat dari atas. Semuanya menghadap ke bawah, ke arah pemain. nama: [lebar, tinggi, isi].
-import { barrel, both, glow, hull, lamp, plate, rivets, seams, shine, tube } from './metal.js';
-
-const GUN = ['#1d232b', '#465260', '#8d9bab'];
-const RED = ['#3a0f10', '#8e2420', '#e0604a'];
-const OLIVE = ['#23291c', '#55603c', '#98a468'];
-const NAVY = ['#1a2430', '#4a5b6c', '#a3b4c2'];
-const defs = (...list) => `<defs>${list.join('')}</defs>`;
-const vents = (x, y, n, w = 10) => `<path d="${Array.from({ length: n }, (_, i) => `M${x} ${y + i * 4}h${w}`).join('')}" stroke="#0a0e14" stroke-width="2"/>`;
-const engine = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1a1f26"/><circle cx="${x}" cy="${y}" r="${r * 0.72}" fill="url(#hot)" stroke="none"/><path d="M${x - r * 0.7} ${y}h${r * 1.4}M${x} ${y - r * 0.7}v${r * 1.4}" stroke-width="1" stroke-opacity=".6"/>`;
-const HOT = glow('hot', '#ffb14a', '#8a1a0c');
+import { FLEET } from './fleet.js';
+import { GUN, HOT, NAVY, OLIVE, RED, barrel, both, defs, engine, hull, lamp, plate, rivets, seams, shine, track, tube, vents } from './metal.js';
 
 // Jet musuh: hidung di bawah.
 const fighter = `${defs(tube('b', GUN), plate('w', GUN), plate('r', RED))}
@@ -29,7 +21,6 @@ const heli = `${defs(tube('b', OLIVE), plate('w', OLIVE))}
   <circle cx="47" cy="60" r="7" fill="url(#w)"/>${barrel(47, 99, 10, 4, '#465260')}`;
 const rotor = `<g stroke="none"><circle cx="60" cy="60" r="57" fill="#aab6c2" fill-opacity=".16"/><path d="M56 60L53 4h9l2 56zM64 60l3 56h-9l-2-56zM60 56L116 53v9l-56 2zM60 64L4 67v-9l56-2z" fill="#141a20" fill-opacity=".78"/></g><circle cx="60" cy="60" r="7" fill="#465260"/><circle cx="60" cy="60" r="2.500" fill="#c23327"/>`;
 
-const track = (x, w, top, bottom) => `<rect x="${x}" y="${top}" width="${w}" height="${bottom - top}" rx="5" fill="#171b20"/><path d="${Array.from({ length: Math.floor((bottom - top - 6) / 6) }, (_, i) => `M${x + 2} ${top + 6 + i * 6}h${w - 4}`).join('')}" stroke="#4b545e" stroke-width="2"/>`;
 const tank = `${defs(plate('w', OLIVE), tube('b', OLIVE))}${track(5, 16, 6, 84)}${track(59, 16, 6, 84)}
   <path d="M18 10h44l3 6v56l-7 10H22l-7-10V16z" fill="url(#w)"/>${seams('M20 22h40M20 66h40M30 10v12M50 10v12')}${vents(33, 12, 3, 14)}${shine('M19 16v52', 1.6, 0.35)}${rivets([[20, 28], [60, 28], [20, 60], [60, 60]])}${lamp(23, 76, 2.2, '#ffb02e')}${lamp(57, 76, 2.2, '#ffb02e')}`;
 // Menara: pusat putarannya di tengah kotak, larasnya ke bawah.
@@ -86,6 +77,7 @@ const cracked = `<path d="${hex}" fill="#ff8a1f" fill-opacity=".07" stroke="#ffb
 const shot = `${defs('<radialGradient id="a"><stop offset="0" stop-color="#fff6d0"/><stop offset=".35" stop-color="#ff7a2e"/><stop offset=".62" stop-color="#d81f14"/><stop offset="1" stop-color="#d81f14" stop-opacity="0"/></radialGradient>')}<circle cx="23" cy="23" r="22" fill="url(#a)" stroke="none"/><circle cx="23" cy="23" r="11" fill="none" stroke="#ffd0a0" stroke-width="1.600"/>`;
 
 export const MACHINES = {
+  ...FLEET,
   fighter: [92, 106, fighter], drone: [80, 70, drone], heli: [94, 114, heli], rotor: [120, 120, rotor], tank: [80, 90, tank], ship: [68, 156, ship],
   'turret-tank': [72, 72, turretTank], 'turret-ship': [72, 72, turretShip], 'turret-big': [72, 86, turretBig],
   gunship: [184, 164, gunship], megatank: [160, 156, megatank], battleship: [140, 218, battleship], fortress: [280, 198, fortress],

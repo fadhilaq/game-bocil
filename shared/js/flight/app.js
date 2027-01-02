@@ -73,7 +73,7 @@ export async function startFlight(game) {
   function mapCard() {
     const level = levelAt(chosen);
     const first = chosen - level.stage + 1;
-    const worlds = WORLDS.map((w, i) => `<button type="button" data-world="${i}" aria-pressed="${w === level.world}"><span>${svg(levelAt(i * STAGES).enemies[0])}</span>${tx.worlds[w.id]}</button>`).join('');
+    const worlds = WORLDS.map((w, i) => `<button type="button" data-world="${i}" aria-pressed="${w === level.world}"><span>${svg(w.icon || levelAt(i * STAGES).enemies[0])}</span>${tx.worlds[w.id]}</button>`).join('');
     const levels = Array.from({ length: STAGES }, (_, n) => {
       const l = levelAt(first + n);
       const done = progress.done[l.label];

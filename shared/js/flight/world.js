@@ -18,6 +18,8 @@ const PACE = [{ speed: 64, every: 1.15, hazard: 2.7, shoot: 5.4, shot: 125, most
 // enemies: { nama: { hp, r, speed, sway, move, shoot, low, big } }
 //   move: drift = turun sambil bergoyang, cross = masuk dari samping, ground = diam di tanah.
 //   shoot: aim = melempar ke arah pesawat, beam = sinar lurus ke bawah yang didahului peringatan.
+//   Raksasa di akhir dunia memakai isi `boss`, yang bisa diganti lewat nama rajanya sendiri (dunia.boss), misalnya { low, plan, crew }.
+//   plan = urutan serangannya: fan (menyebar), beam (sinar), rain (hujan peluru), crew (mengirim musuh kecil bernama crew).
 //   low = berada jauh di bawah pesawat, jadi tidak bisa ditabrak. big = tenaganya saat menjadi bos kecil; tanpa itu, musuh biasa diperbesar.
 // hearts = banyaknya hati pesawat. guns: jeda dan laju tembakan. missiles: peluru kendali yang mengejar musuh sendiri, { every, power, speed }.
 // rush dan spread = pengali jeda antara musuh dan antara rintangan.
@@ -188,11 +190,14 @@ export function revive(world, right) {
   rest(world, 3);
 }
 
+// Kekuatan seekor musuh; raksasa memakai namanya sendiri kalau ada.
+export const kindOf = (world, e) => (e.kind === 'boss' ? { ...world.rules.enemies.boss, ...world.rules.enemies[world.level.world.boss] } : world.rules.enemies[e.kind]);
+
 // Jeda aman setelah soal, supaya tidak langsung menabrak.
 export function rest(world, seconds = 2) { world.player.safe = Math.max(world.player.safe, seconds); }
 
 function addBoss(world) {
-  const { r, hp: base } = world.rules.enemies.boss;
+  const { r, hp: base } = kindOf(world, { kind: 'boss' });
   const hp = base + 8 * Math.floor(world.level.i / 5) + world.pace * 8;
   world.phase = 'boss';
   world.alarm = 3;
@@ -221,6 +226,12 @@ function throwAt(world, e, angles) {
   for (const a of angles) world.shots.push({ x: e.x, y, vx: Math.cos(aim + a) * shot, vy: Math.sin(aim + a) * shot, age: 0 });
 }
 
+// Musuh kecil yang keluar dari raksasa.
+function sendOut(world, kind, x, y) {
+  const { hp, r, speed } = world.rules.enemies[kind];
+  world.enemies.push({ kind, hp, max: hp, r, vy: speedOf(world) * speed, vx: 0, phase: 0, hit: 0, age: 0, armor: 0, shootIn: 2, baseX: x, x, y });
+}
+
 function attack(world, e, dt, events) {
   if (e.beam) {
     const before = beamOf(e);
@@ -234,13 +245,15 @@ function attack(world, e, dt, events) {
   const { shoot, most } = PACE[world.pace];
   const wait = (e.kind === 'boss' || e.mini ? Math.min(4.2, shoot) : shoot) * Math.max(0.65, 1 - world.level.i * 0.018);
   if (e.kind === 'boss') {
-    // Tiga serangan bergantian; setelah marah (sisa setengah), lebih cepat dan lebih banyak.
+    // Serangannya bergantian; setelah marah (sisa setengah), lebih cepat dan lebih banyak.
     const angry = e.hp <= e.max / 2;
     e.shootIn = wait * (angry ? 0.6 : 0.85);
-    const kind = e.turn++ % 3;
-    if (kind === 0) throwAt(world, e, angry ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.3, 0, 0.3]);
-    if (kind === 1) e.beam = { t: 0, at: angry ? [-85, 0, 85] : [-70, 70] };
-    if (kind === 2) for (const at of angry ? [-150, -75, 75, 150] : [-90, 90]) world.shots.push({ x: clamp(e.x + at, 20, world.w - 20), y: e.y + 30, vx: 0, vy: PACE[world.pace].shot * 1.1, age: 0 });
+    const { plan = ['fan', 'beam', 'rain'], crew } = kindOf(world, e);
+    const kind = plan[e.turn++ % plan.length];
+    if (kind === 'fan') throwAt(world, e, angry ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.3, 0, 0.3]);
+    if (kind === 'beam') e.beam = { t: 0, at: angry ? [-85, 0, 85] : [-70, 70] };
+    if (kind === 'crew') for (const side of [-1, 1]) sendOut(world, crew, clamp(e.x + side * 110, 50, world.w - 50), e.y + 20);
+    if (kind === 'rain') for (const at of angry ? [-150, -75, 75, 150] : [-90, 90]) world.shots.push({ x: clamp(e.x + at, 20, world.w - 20), y: e.y + 30, vx: 0, vy: PACE[world.pace].shot * 1.1, age: 0 });
     events.push({ type: 'shoot', x: e.x, y: e.y });
     return;
   }
@@ -408,7 +421,7 @@ export function step(world, dt, rng = Math.random) {
       if (e.hp <= 0) pop(world, e, events, rng);
       else events.push({ type: b.power ? 'blast' : 'hit', x: b.x, y: b.y });
     }
-    if (e.gone || world.phase === 'party' || p.hearts <= 0 || rules.enemies[e.kind].low || !near(p, e, e.r + (world.pace ? 16 : 12))) continue;
+    if (e.gone || world.phase === 'party' || p.hearts <= 0 || kindOf(world, e).low || !near(p, e, e.r + (world.pace ? 16 : 12))) continue;
     if (powers.shield) { if (e.kind !== 'boss' && !e.mini) pop(world, e, events, rng); continue; }
     if (p.safe) continue;
     if (e.kind !== 'boss' && !e.mini && e.kind !== 'fire') pop(world, e, events, rng, false);
